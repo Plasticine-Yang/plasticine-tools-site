@@ -1,6 +1,14 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../../components/Icon'
-import Segmented from '../../components/Segmented'
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassTabs,
+} from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
+import { toast } from '@/components/liquid-glass/glass-toast'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import JsonPanel, { Mode } from '../json-editor/JsonPanel'
 import type { JsonPanelHandle } from '../json-editor/JsonPanel'
@@ -111,7 +119,6 @@ export default function JsonDiffTool() {
   const [toggled, setToggled] = useState<Set<string>>(() => new Set())
   const [openFolds, setOpenFolds] = useState<Set<string>>(() => new Set())
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
 
   const panels = { left: useRef<JsonPanelHandle>(null), right: useRef<JsonPanelHandle>(null) }
   const viewRef = useRef<HTMLDivElement>(null)
@@ -128,13 +135,9 @@ export default function JsonDiffTool() {
     return () => window.clearTimeout(timer)
   }, [texts])
 
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 2200)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
-  const say = (text: string) => setToast({ id: Date.now(), text })
+  const say = (text: string) => {
+    toast(text)
+  }
 
   const onLeftText = useCallback((text: string) => setTexts((t) => (t.left === text ? t : { ...t, left: text })), [])
   const onRightText = useCallback((text: string) => setTexts((t) => (t.right === text ? t : { ...t, right: text })), [])
@@ -217,8 +220,8 @@ export default function JsonDiffTool() {
 
   const openFold = (key: string) => setOpenFolds((current) => new Set(current).add(key))
 
-  const commitKeys = () => {
-    const keys = keyDraft
+  const commitKeys = (raw = keyDraft) => {
+    const keys = raw
       .split(/[,，\s]+/)
       .map((key) => key.trim())
       .filter(Boolean)
@@ -230,11 +233,14 @@ export default function JsonDiffTool() {
     const { left, right } = texts
     panels.left.current?.setText(right)
     panels.right.current?.setText(left)
+    say('已交换左右两份 JSON')
   }
 
   const format = (side: Side) => {
     const value = parse(texts[side])
-    if (value.state === 'ok') panels[side].current?.setText(JSON.stringify(value.value, null, 2))
+    if (value.state === 'ok') {
+      panels[side].current?.setText(JSON.stringify(value.value, null, 2))
+    }
   }
 
   const importFromEditor = () => {
@@ -252,24 +258,28 @@ export default function JsonDiffTool() {
   const renderInput = (side: Side) => {
     const state = parse(texts[side]).state
     return (
-      <section className="dd-input" aria-label={SIDE_NAME[side]}>
+      <section className="liquid-subsurface dd-input" aria-label={SIDE_NAME[side]}>
         <header className="dd-input-head">
-          <span className="dd-input-name">{SIDE_NAME[side]}</span>
-          {state === 'error' && <span className="status status-error">解析错误</span>}
-          {state === 'empty' && <span className="status">空</span>}
-          <span className="dd-flex" />
-          <button className="icon-btn" type="button" title="格式化" aria-label={`格式化${SIDE_NAME[side]}`} onClick={() => format(side)}>
-            <Icon name="format" />
-          </button>
-          <button
-            className="icon-btn"
-            type="button"
-            title="清空"
-            aria-label={`清空${SIDE_NAME[side]}`}
-            onClick={() => panels[side].current?.setText('')}
-          >
-            <Icon name="trash" />
-          </button>
+          <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">{SIDE_NAME[side]}</span>
+          {state === 'error' && <span className="status-pill status-pill-error">解析错误</span>}
+          {state === 'empty' && <span className="status-pill">空</span>}
+          <span className="flex-1" />
+          <GlassButtonGroup size="sm" material="clear" aria-label={`${SIDE_NAME[side]}操作`}>
+            <GlassButtonGroupItem
+              title="格式化"
+              aria-label={`格式化${SIDE_NAME[side]}`}
+              onClick={() => format(side)}
+            >
+              <Icon name="format" size={14} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="清空"
+              aria-label={`清空${SIDE_NAME[side]}`}
+              onClick={() => panels[side].current?.setText('')}
+            >
+              <Icon name="trash" size={14} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
         </header>
         <div className="dd-input-body">
           <JsonPanel
@@ -293,10 +303,12 @@ export default function JsonDiffTool() {
       const state = parsed[blocked]
       return (
         <div className="dd-empty">
-          <p className="dd-empty-title">
+          <p className="m-0 text-[17px] font-semibold tracking-[-0.015em] text-slate-800 dark:text-slate-100">
             {state.state === 'empty' ? `在「${SIDE_NAME[blocked]}」里粘贴 JSON` : `「${SIDE_NAME[blocked]}」不是合法 JSON`}
           </p>
-          {state.state === 'error' && <p className="dd-empty-sub">{state.message}</p>}
+          {state.state === 'error' && (
+            <p className="m-0 max-w-lg font-mono text-[12.5px] text-rose-600 dark:text-rose-400">{state.message}</p>
+          )}
         </div>
       )
     }
@@ -308,8 +320,10 @@ export default function JsonDiffTool() {
           <span className="dd-same-mark" aria-hidden="true">
             <Icon name="check" size={28} />
           </span>
-          <p className="dd-same-title">两份 JSON 完全一致</p>
-          <p className="dd-same-sub">
+          <p className="m-0 text-[18px] font-semibold tracking-[-0.015em] text-slate-900 dark:text-white">
+            两份 JSON 完全一致
+          </p>
+          <p className="m-0 max-w-lg text-[13.5px] text-slate-500 dark:text-slate-400">
             比较了 {result.compared.toLocaleString()} 个值；键的先后顺序不算差异
             {options.arrayMode === 'unordered' ? '，数组也忽略了顺序' : ''}
             {options.loose ? '，1 与 "1" 视为相同' : ''}
@@ -403,28 +417,45 @@ export default function JsonDiffTool() {
 
   return (
     <div className={`dd${inputsOpen ? '' : ' inputs-closed'}`}>
-      <div className="dd-inputs card">
+      <div className="liquid-surface dd-inputs">
         <div className="dd-inputs-bar">
-          <h1 className="dd-title">JSON 对比</h1>
-          <span className="dd-subtle">按结构比较，键的顺序不影响结果</span>
-          <span className="dd-flex" />
-          <button className="btn btn-sm btn-quiet" type="button" onClick={importFromEditor}>
-            <Icon name="import" size={16} />
-            从编辑器带入
-          </button>
-          <button className="btn btn-sm btn-quiet" type="button" onClick={swap}>
-            <Icon name="swap" size={16} />
-            交换左右
-          </button>
-          <button
-            className="btn btn-sm"
-            type="button"
-            aria-expanded={inputsOpen}
-            onClick={() => setInputsOpen(!inputsOpen)}
-          >
-            <Icon name={inputsOpen ? 'chevronUp' : 'chevronDown'} size={16} />
-            {inputsOpen ? '收起输入' : '编辑输入'}
-          </button>
+          <h1 className="m-0 text-[16px] font-semibold tracking-[-0.015em] whitespace-nowrap text-slate-900 dark:text-white">
+            JSON 对比
+          </h1>
+          <span className="hidden truncate text-[13px] text-slate-500 sm:inline dark:text-slate-400">
+            按结构比较，键的顺序不影响结果
+          </span>
+          <span className="flex-1" />
+          <div className="flex items-center gap-2">
+            <GlassButton
+              size="sm"
+              material="clear"
+              icon={<Icon name="import" size={14} />}
+              iconPosition="start"
+              onClick={importFromEditor}
+            >
+              从编辑器带入
+            </GlassButton>
+            <GlassButton
+              size="sm"
+              material="clear"
+              icon={<Icon name="swap" size={14} />}
+              iconPosition="start"
+              onClick={swap}
+            >
+              交换左右
+            </GlassButton>
+            <GlassButton
+              size="sm"
+              material="clear"
+              aria-expanded={inputsOpen}
+              icon={<Icon name={inputsOpen ? 'chevronUp' : 'chevronDown'} size={14} />}
+              iconPosition="start"
+              onClick={() => setInputsOpen(!inputsOpen)}
+            >
+              {inputsOpen ? '收起输入' : '编辑输入'}
+            </GlassButton>
+          </div>
         </div>
         <div className="dd-inputs-grid">
           {renderInput('left')}
@@ -432,12 +463,12 @@ export default function JsonDiffTool() {
         </div>
       </div>
 
-      <section className="dd-result card" aria-label="对比结果">
+      <section className="liquid-surface dd-result" aria-label="对比结果">
         <header className="dd-toolbar">
           <div className="dd-counts" aria-live="polite">
             {result && entries.length > 0 ? (
               <>
-                <span className="dd-total">
+                <span className="dd-total text-slate-900 dark:text-white">
                   <b>{entries.length}</b> 处差异
                 </span>
                 {result.counts.changed > 0 && <span className="dd-count count-changed">修改 {result.counts.changed}</span>}
@@ -445,45 +476,54 @@ export default function JsonDiffTool() {
                 {result.counts.removed > 0 && <span className="dd-count count-removed">删除 {result.counts.removed}</span>}
               </>
             ) : (
-              <span className="dd-total">{result ? '无差异' : '等待输入'}</span>
+              <span className="dd-total text-slate-600 dark:text-slate-300">{result ? '无差异' : '等待输入'}</span>
             )}
           </div>
 
           <div className="dd-options">
-            <span className="dd-option-label">数组</span>
-            <Segmented
+            <span className="text-[12.5px] font-medium text-slate-500 dark:text-slate-400">数组</span>
+            <GlassTabs
               size="sm"
-              ariaLabel="数组比较方式"
+              aria-label="数组比较方式"
               options={ARRAY_OPTIONS}
               value={options.arrayMode}
-              onChange={(arrayMode) => setOptions({ ...options, arrayMode })}
+              onValueChange={(arrayMode) => setOptions({ ...options, arrayMode })}
+              highlightClassName="bg-white/95 dark:bg-white/18"
             />
             {options.arrayMode === 'key' && (
-              <input
-                className="dd-key-input"
+              <GlassInput
+                size="sm"
                 value={keyDraft}
-                onChange={(event) => setKeyDraft(event.target.value)}
-                onBlur={commitKeys}
+                onValueChange={(next) => {
+                  setKeyDraft(next)
+                  if (next === '') commitKeys('')
+                }}
+                onBlur={() => commitKeys()}
                 onKeyDown={(event) => event.key === 'Enter' && commitKeys()}
                 placeholder={result?.matchedKeys.length ? `自动：${result.matchedKeys.join(', ')}` : '自动识别字段'}
+                clearLabel="清空配对字段"
                 aria-label="用于配对数组项的字段，多个用逗号分隔"
                 title="用于配对数组项的字段，多个用逗号分隔；留空时自动识别 id、uniqKey、name 等"
                 spellCheck={false}
+                className="w-44"
+                inputClassName="font-mono text-[12px]"
               />
             )}
             <div className="dd-checks">
-              <label className="dd-check">
-                <input
-                  type="checkbox"
-                  checked={options.loose}
-                  onChange={(event) => setOptions({ ...options, loose: event.target.checked })}
-                />
-                1 与 "1" 视为相同
-              </label>
-              <label className="dd-check">
-                <input type="checkbox" checked={onlyDiff} onChange={(event) => setOnlyDiff(event.target.checked)} />
-                折叠相同内容
-              </label>
+              <Checkbox
+                size="sm"
+                label='1 与 "1" 视为相同'
+                color="#007aff"
+                checked={options.loose}
+                onChange={(loose) => setOptions({ ...options, loose })}
+              />
+              <Checkbox
+                size="sm"
+                label="折叠相同内容"
+                color="#007aff"
+                checked={onlyDiff}
+                onChange={setOnlyDiff}
+              />
             </div>
           </div>
 
@@ -491,24 +531,30 @@ export default function JsonDiffTool() {
             <span className="dd-nav-pos">
               {entries.length ? `${activeIndex === -1 ? '–' : activeIndex + 1} / ${entries.length}` : ''}
             </span>
-            <button className="icon-btn" type="button" title="上一处 (K)" aria-label="上一处差异" disabled={!entries.length} onClick={() => step(-1)}>
-              <Icon name="chevronUp" />
-            </button>
-            <button className="icon-btn" type="button" title="下一处 (J)" aria-label="下一处差异" disabled={!entries.length} onClick={() => step(1)}>
-              <Icon name="chevronDown" />
-            </button>
+            <GlassButtonGroup size="sm" material="clear" disabled={!entries.length} aria-label="差异跳转">
+              <GlassButtonGroupItem
+                title="上一处 (K)"
+                aria-label="上一处差异"
+                disabled={!entries.length}
+                onClick={() => step(-1)}
+                className="text-slate-700 dark:text-slate-200"
+              >
+                <Icon name="chevronUp" size={15} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                title="下一处 (J)"
+                aria-label="下一处差异"
+                disabled={!entries.length}
+                onClick={() => step(1)}
+                className="text-slate-700 dark:text-slate-200"
+              >
+                <Icon name="chevronDown" size={15} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
           </div>
         </header>
         <div className="dd-result-body">{renderResult()}</div>
       </section>
-
-      <div className="toast-layer" aria-live="polite">
-        {toast && (
-          <div className="toast" key={toast.id}>
-            {toast.text}
-          </div>
-        )}
-      </div>
     </div>
   )
 }

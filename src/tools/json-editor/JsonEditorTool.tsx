@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { OnClassName } from 'vanilla-jsoneditor'
 import Icon from '../../components/Icon'
-import Segmented from '../../components/Segmented'
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassTabs,
+} from '@/components/liquid-glass'
+import { toast } from '@/components/liquid-glass/glass-toast'
 import { useCopy } from '../../lib/useCopy'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import JsonPanel, { Mode } from './JsonPanel'
@@ -17,7 +23,7 @@ const MODE_OPTIONS = [
   { value: Mode.text, label: '文本' },
   { value: Mode.tree, label: '树' },
   { value: Mode.table, label: '表格' },
-]
+] as const
 
 const TEXT_KEY: Record<Side, string> = {
   left: 'plasticine-tools:json-editor:left-text',
@@ -72,7 +78,6 @@ export default function JsonEditorTool() {
   }))
   const [comparing, setComparing] = useState(false)
   const [maximized, setMaximized] = useState<Side | null>(null)
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const { copy } = useCopy()
 
   const panels = { left: useRef<JsonPanelHandle>(null), right: useRef<JsonPanelHandle>(null) }
@@ -91,13 +96,9 @@ export default function JsonEditorTool() {
     return () => window.clearTimeout(timer)
   }, [texts])
 
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 2200)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
-  const say = (text: string) => setToast({ id: Date.now(), text })
+  const say = (text: string) => {
+    toast(text)
+  }
 
   const updateMeta = (side: Side, patch: Partial<DocMeta>) =>
     setMeta((current) => ({ ...current, [side]: { ...current[side], ...patch } }))
@@ -200,19 +201,19 @@ export default function JsonEditorTool() {
     if (comparing && diff) {
       const marks = side === 'left' ? diff.left.size : diff.right.size
       return (
-        <span className={`status ${marks ? 'status-diff' : 'status-ok'}`}>
+        <span className={`status-pill ${marks ? 'status-pill-diff' : 'status-pill-ok'}`}>
           {marks ? `${marks} 处标记` : '无差异'}
         </span>
       )
     }
-    if (value.state === 'ok') return <span className="status status-ok">合法 · {value.size}</span>
-    if (value.state === 'error') return <span className="status status-error">解析错误</span>
-    return <span className="status">空文档</span>
+    if (value.state === 'ok') return <span className="status-pill status-pill-ok">合法 · {value.size}</span>
+    if (value.state === 'error') return <span className="status-pill status-pill-error">解析错误</span>
+    return <span className="status-pill">空文档</span>
   }
 
   const renderPanel = (side: Side) => (
     <section
-      className="doc-card"
+      className="liquid-surface doc-card"
       aria-label={meta[side].name}
       data-hidden={maximized !== null && maximized !== side ? true : undefined}
     >
@@ -228,26 +229,54 @@ export default function JsonEditorTool() {
           {renderStatus(side)}
         </div>
         <div className="doc-tools">
-          <Segmented
+          <GlassTabs
             size="sm"
-            ariaLabel="视图"
+            aria-label="视图"
             options={MODE_OPTIONS}
             value={meta[side].mode}
-            onChange={(mode) => updateMeta(side, { mode })}
+            onValueChange={(mode) => updateMeta(side, { mode })}
+            highlightClassName="bg-white/95 dark:bg-white/18"
           />
-          <span className="doc-tools-gap" />
-          <button className="icon-btn" type="button" title="新建" aria-label="新建文档" onClick={() => newDoc(side)}>
-            <Icon name="file" />
-          </button>
-          <button
-            className="icon-btn"
-            type="button"
-            title="打开文件"
-            aria-label="打开文件"
-            onClick={() => fileInputs[side].current?.click()}
-          >
-            <Icon name="open" />
-          </button>
+
+          <GlassButtonGroup size="sm" material="clear" aria-label="文档操作">
+            <GlassButtonGroupItem
+              title="新建"
+              aria-label="新建文档"
+              onClick={() => newDoc(side)}
+            >
+              <Icon name="file" size={15} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="打开文件"
+              aria-label="打开文件"
+              onClick={() => fileInputs[side].current?.click()}
+            >
+              <Icon name="open" size={15} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="下载"
+              aria-label="下载为文件"
+              onClick={() => download(side)}
+            >
+              <Icon name="download" size={15} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="复制全文"
+              aria-label="复制全文"
+              onClick={() => copyDoc(side)}
+            >
+              <Icon name="copy" size={15} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title={maximized === side ? '还原' : '最大化'}
+              aria-label={maximized === side ? '还原布局' : '最大化此面板'}
+              aria-pressed={maximized === side}
+              onClick={() => setMaximized((current) => (current === side ? null : side))}
+            >
+              <Icon name={maximized === side ? 'collapse' : 'expand'} size={15} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+
           <input
             ref={fileInputs[side]}
             type="file"
@@ -258,22 +287,6 @@ export default function JsonEditorTool() {
               event.target.value = ''
             }}
           />
-          <button className="icon-btn" type="button" title="下载" aria-label="下载为文件" onClick={() => download(side)}>
-            <Icon name="download" />
-          </button>
-          <button className="icon-btn" type="button" title="复制全文" aria-label="复制全文" onClick={() => copyDoc(side)}>
-            <Icon name="copy" />
-          </button>
-          <button
-            className="icon-btn"
-            type="button"
-            title={maximized === side ? '还原' : '最大化'}
-            aria-label={maximized === side ? '还原布局' : '最大化此面板'}
-            aria-pressed={maximized === side}
-            onClick={() => setMaximized((current) => (current === side ? null : side))}
-          >
-            <Icon name={maximized === side ? 'collapse' : 'expand'} />
-          </button>
         </div>
       </header>
       <div className="doc-body">
@@ -294,40 +307,60 @@ export default function JsonEditorTool() {
     <div className={`json-tool${maximized ? ' is-maximized' : ''}`}>
       {renderPanel('left')}
 
-      <nav className="rail" aria-label="两侧文档操作" data-hidden={maximized ? true : undefined}>
+      <nav className="liquid-surface rail" aria-label="两侧文档操作" data-hidden={maximized ? true : undefined}>
         <div className="rail-group">
           <span className="rail-label">复制</span>
-          <div className="rail-pair">
-            <button className="rail-btn" type="button" title="复制到左侧" aria-label="把右侧复制到左侧" onClick={() => copyAcross('right')}>
-              <Icon name="arrowLeft" />
-            </button>
-            <button className="rail-btn" type="button" title="复制到右侧" aria-label="把左侧复制到右侧" onClick={() => copyAcross('left')}>
-              <Icon name="arrowRight" />
-            </button>
-          </div>
+          <GlassButtonGroup size="sm" material="clear" aria-label="左右复制">
+            <GlassButtonGroupItem
+              title="复制到左侧"
+              aria-label="把右侧复制到左侧"
+              onClick={() => copyAcross('right')}
+            >
+              <Icon name="arrowLeft" size={15} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="复制到右侧"
+              aria-label="把左侧复制到右侧"
+              onClick={() => copyAcross('left')}
+            >
+              <Icon name="arrowRight" size={15} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
         </div>
+
         <div className="rail-group">
           <span className="rail-label">转换</span>
-          <div className="rail-pair">
-            <button className="rail-btn" type="button" title="转换右侧，写入左侧" aria-label="转换右侧并写入左侧" onClick={() => transformAcross('right')}>
-              <Icon name="arrowLeft" />
-            </button>
-            <button className="rail-btn" type="button" title="转换左侧，写入右侧" aria-label="转换左侧并写入右侧" onClick={() => transformAcross('left')}>
-              <Icon name="arrowRight" />
-            </button>
-          </div>
+          <GlassButtonGroup size="sm" material="clear" aria-label="左右转换">
+            <GlassButtonGroupItem
+              title="转换右侧，写入左侧"
+              aria-label="转换右侧并写入左侧"
+              onClick={() => transformAcross('right')}
+            >
+              <Icon name="arrowLeft" size={15} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="转换左侧，写入右侧"
+              aria-label="转换左侧并写入右侧"
+              onClick={() => transformAcross('left')}
+            >
+              <Icon name="arrowRight" size={15} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
         </div>
+
         <div className="rail-group">
           <span className="rail-label">差异</span>
-          <button
-            className="rail-compare"
-            type="button"
+          <GlassButton
+            size="sm"
+            material={comparing ? 'tinted' : 'clear'}
+            className={comparing ? 'bg-[#007aff] px-3.5 text-white' : 'px-3.5'}
             aria-pressed={comparing}
+            icon={<Icon name={comparing ? 'check' : 'compare'} size={14} />}
+            iconPosition="start"
             onClick={toggleCompare}
           >
-            <Icon name={comparing ? 'check' : 'compare'} size={16} />
             {comparing ? '对比中' : '对比'}
-          </button>
+          </GlassButton>
           {comparing && diff && (
             <span className="rail-count" key={diff.count}>
               {diff.count ? (
@@ -343,14 +376,6 @@ export default function JsonEditorTool() {
       </nav>
 
       {renderPanel('right')}
-
-      <div className="toast-layer" aria-live="polite">
-        {toast && (
-          <div className="toast" key={toast.id}>
-            {toast.text}
-          </div>
-        )}
-      </div>
     </div>
   )
 }

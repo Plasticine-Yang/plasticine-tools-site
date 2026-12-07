@@ -1,42 +1,69 @@
-/* Plasticine Tools · 冷灰瓷面
-   冷灰画布上的浅瓷卡片：大圆角、柔和投影、胶囊控件，墨黑只给主动作。 */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./jse-overrides.css";
+
+/* ==========================================================================
+   Plasticine Tools · Apple Liquid Glass Spatial Design System
+   真实 WebGL2 玻璃折射 + 空间层次景深 + 细腻高光 + Light / Dark 双主题
+   ========================================================================== */
+
 :root {
-  --canvas: #e7e8eb;
-  --card: #f6f6f8;
-  --card-raised: #fbfbfc;
-  --well: #eceef1;
-  --ink: #1d1d1f;
-  --ink-2: #48484d;
-  --ink-3: #66666d;
-  --ink-4: #a9a9b0;
-  --hair: rgba(29, 29, 31, 0.08);
-  --hair-strong: rgba(29, 29, 31, 0.14);
-  --primary: #2a2a2d;
-  --ok: #23744a;
-  --err: #b53a30;
+  --canvas: #eef2f8;
+  --glass-bg: rgba(255, 255, 255, 0.56);
+  --glass-bg-strong: rgba(255, 255, 255, 0.74);
+  --glass-well: rgba(255, 255, 255, 0.42);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-border-outer: rgba(15, 23, 42, 0.08);
+  --glass-specular: rgba(255, 255, 255, 0.92);
+  --glass-shadow:
+    0 1px 0 0 var(--glass-specular) inset,
+    0 0 0 1px var(--glass-border) inset,
+    0 0 0 1px var(--glass-border-outer),
+    0 20px 50px -22px rgba(15, 23, 42, 0.18),
+    0 4px 14px -4px rgba(15, 23, 42, 0.06);
+  --glass-shadow-pop:
+    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
+    0 0 0 1px rgba(15, 23, 42, 0.07),
+    0 24px 54px -16px rgba(15, 23, 42, 0.24),
+    0 6px 16px -6px rgba(15, 23, 42, 0.1);
+
+  --card: rgba(255, 255, 255, 0.62);
+  --card-raised: rgba(255, 255, 255, 0.86);
+  --well: rgba(15, 23, 42, 0.045);
+
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --ink-3: #64748b;
+  --ink-4: #94a3b8;
+  --hair: rgba(15, 23, 42, 0.08);
+  --hair-strong: rgba(15, 23, 42, 0.14);
+
+  --accent: #007aff;
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --primary: #007aff;
+  --ok: #1f8a4c;
+  --err: #d9382c;
   --warn: #b7791f;
-  /* 选中态统一用一层冷调薄雾，树、下拉与文本选择共用。 */
-  --select-tint: rgba(64, 82, 108, 0.1);
-  --select-tint-soft: rgba(64, 82, 108, 0.05);
-  --select-line: rgba(64, 82, 108, 0.16);
-  /* hover 是选中的预演：同一种冷调，浓度只有选中的一半多。 */
-  --hover-tint: rgba(64, 82, 108, 0.055);
 
-  --radius-card: 22px;
+  --select-tint: rgba(0, 122, 255, 0.11);
+  --select-tint-soft: rgba(0, 122, 255, 0.055);
+  --select-line: rgba(0, 122, 255, 0.22);
+  --hover-tint: rgba(15, 23, 42, 0.045);
+
+  --radius-card: 26px;
+  --radius-sub: 18px;
   --radius-ctl: 999px;
-  --radius-field: 14px;
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 1px rgba(29, 29, 31, 0.05),
-    0 12px 32px -14px rgba(30, 32, 40, 0.22), 0 2px 6px -2px rgba(30, 32, 40, 0.08);
-  --shadow-pop: 0 0 0 1px rgba(29, 29, 31, 0.06), 0 18px 40px -12px rgba(30, 32, 40, 0.28),
-    0 4px 10px -4px rgba(30, 32, 40, 0.12);
-  --shadow-thumb: 0 1px 2px rgba(30, 32, 40, 0.14), 0 0 0 0.5px rgba(29, 29, 31, 0.08);
+  --radius-field: 16px;
+  --shadow-card: var(--glass-shadow);
+  --shadow-pop: var(--glass-shadow-pop);
+  --shadow-thumb: 0 1px 3px rgba(15, 23, 42, 0.12), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
 
-  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', 'Inter', system-ui, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'PingFang SC',
+    'Hiragino Sans GB', 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* vanilla-jsoneditor theme — declared on :root so its modals and popovers inherit too */
+  /* vanilla-jsoneditor theme — Light Liquid Glass */
   --jse-font-family: var(--sans);
   --jse-font-family-mono: var(--mono);
   --jse-font-size: 14px;
@@ -45,143 +72,355 @@
   --jse-line-height: 22px;
   --jse-padding: 10px;
   --jse-theme-color: transparent;
-  --jse-theme-color-highlight: rgba(29, 29, 31, 0.06);
+  --jse-theme-color-highlight: rgba(15, 23, 42, 0.06);
   --jse-menu-color: var(--ink-2);
   --jse-menu-button-size: 30px;
   --jse-background-color: transparent;
   --jse-text-color: var(--ink);
   --jse-text-readonly: var(--ink-3);
-  --jse-text-color-inverse: #fff;
+  --jse-text-color-inverse: #ffffff;
   --jse-main-border: none;
   --jse-panel-background: transparent;
   --jse-panel-color: var(--ink-3);
   --jse-panel-color-readonly: var(--ink-4);
   --jse-panel-border: 1px solid var(--hair);
-  --jse-panel-button-background-highlight: rgba(29, 29, 31, 0.06);
+  --jse-panel-button-background-highlight: rgba(15, 23, 42, 0.06);
   --jse-navigation-bar-background: transparent;
-  --jse-navigation-bar-background-highlight: rgba(29, 29, 31, 0.06);
+  --jse-navigation-bar-background-highlight: rgba(15, 23, 42, 0.06);
   --jse-navigation-bar-dropdown-color: var(--ink-2);
 
-  --jse-key-color: #2b2b30;
+  --jse-key-color: #1e293b;
   --jse-value-color: var(--ink);
-  --jse-value-color-string: #1d6a42;
-  --jse-value-color-url: #1d6a42;
-  --jse-value-color-number: #1f5fbf;
-  --jse-value-color-boolean: #a5551b;
-  --jse-value-color-null: #8a3fb3;
-  --jse-delimiter-color: rgba(29, 29, 31, 0.32);
-  --jse-edit-outline: 2px solid var(--ink-2);
+  --jse-value-color-string: #166534;
+  --jse-value-color-url: #166534;
+  --jse-value-color-number: #0369a1;
+  --jse-value-color-boolean: #b45309;
+  --jse-value-color-null: #7e22ce;
+  --jse-delimiter-color: rgba(15, 23, 42, 0.34);
+  --jse-edit-outline: 2px solid var(--accent);
 
   --jse-selection-background-color: var(--select-tint);
   --jse-selection-background-inactive-color: var(--select-tint-soft);
-  --jse-hover-background-color: rgba(29, 29, 31, 0.04);
-  --jse-active-line-background-color: rgba(29, 29, 31, 0.035);
-  --jse-search-match-color: #fde68a;
-  --jse-search-match-active-outline: 2px solid #d4a514;
-  --jse-collapsed-items-background-color: var(--well);
+  --jse-hover-background-color: rgba(15, 23, 42, 0.035);
+  --jse-active-line-background-color: rgba(15, 23, 42, 0.03);
+  --jse-search-match-color: rgba(250, 204, 21, 0.45);
+  --jse-search-match-active-outline: 2px solid #d97706;
+  --jse-collapsed-items-background-color: rgba(15, 23, 42, 0.05);
   --jse-collapsed-items-selected-background-color: var(--select-tint);
   --jse-collapsed-items-link-color: var(--ink-3);
   --jse-collapsed-items-link-color-highlight: var(--ink);
 
-  --jse-tag-background: rgba(29, 29, 31, 0.07);
+  --jse-tag-background: rgba(15, 23, 42, 0.07);
   --jse-tag-color: var(--ink);
-  --jse-table-header-background: var(--well);
-  --jse-table-header-background-highlight: #e3e5e9;
-  --jse-table-row-odd-background: rgba(29, 29, 31, 0.025);
+  --jse-table-header-background: rgba(255, 255, 255, 0.6);
+  --jse-table-header-background-highlight: rgba(255, 255, 255, 0.85);
+  --jse-table-row-odd-background: rgba(15, 23, 42, 0.025);
 
-  --jse-context-menu-background: #ffffff;
-  --jse-context-menu-background-highlight: #f0f1f3;
+  --jse-context-menu-background: rgba(255, 255, 255, 0.92);
+  --jse-context-menu-background-highlight: rgba(0, 122, 255, 0.1);
   --jse-context-menu-color: var(--ink);
   --jse-context-menu-color-disabled: var(--ink-4);
   --jse-context-menu-separator-color: var(--hair);
   --jse-context-menu-pointer-background: transparent;
-  --jse-context-menu-pointer-background-highlight: rgba(29, 29, 31, 0.08);
-  --jse-context-menu-pointer-hover-background: rgba(29, 29, 31, 0.06);
+  --jse-context-menu-pointer-background-highlight: rgba(15, 23, 42, 0.08);
+  --jse-context-menu-pointer-hover-background: rgba(15, 23, 42, 0.06);
   --jse-context-menu-pointer-color: var(--ink-3);
-  --jse-context-menu-tip-background: var(--well);
+  --jse-context-menu-tip-background: rgba(15, 23, 42, 0.05);
   --jse-context-menu-tip-color: var(--ink-3);
-  --jse-controls-box-shadow: var(--shadow-pop);
+  --jse-controls-box-shadow: var(--glass-shadow-pop);
 
-  --jse-modal-background: var(--card);
-  --jse-overlay-background: rgba(30, 32, 40, 0.28);
-  --jse-modal-code-background: var(--well);
-  /* The modal's inline editor paints its menu bar with the theme color, so it
-     stays transparent and the toolbar reads as part of the modal surface. */
+  --jse-modal-background: rgba(255, 255, 255, 0.92);
+  --jse-overlay-background: rgba(15, 23, 42, 0.28);
+  --jse-modal-code-background: rgba(15, 23, 42, 0.045);
   --jse-modal-editor-theme-color: transparent;
-  --jse-modal-editor-theme-color-highlight: rgba(29, 29, 31, 0.06);
-  --jse-input-background: #fff;
+  --jse-modal-editor-theme-color-highlight: rgba(15, 23, 42, 0.06);
+  --jse-input-background: rgba(255, 255, 255, 0.88);
   --jse-input-border: 1px solid var(--hair-strong);
-  --jse-input-border-focus: 1px solid var(--ink-2);
-  --jse-input-radius: 10px;
-  --jse-button-background: #fff;
-  --jse-button-background-highlight: #f2f3f5;
+  --jse-input-border-focus: 1px solid var(--accent);
+  --jse-input-radius: 12px;
+  --jse-button-background: rgba(255, 255, 255, 0.9);
+  --jse-button-background-highlight: #ffffff;
   --jse-button-color: var(--ink);
-  --jse-button-primary-background: var(--primary);
-  --jse-button-primary-background-highlight: #000;
+  --jse-button-primary-background: var(--accent);
+  --jse-button-primary-background-highlight: #0066d6;
   --jse-button-primary-background-disabled: var(--ink-4);
-  --jse-button-primary-color: #fff;
-  --jse-button-secondary-background: var(--well);
-  --jse-button-secondary-background-highlight: #e3e5e9;
+  --jse-button-primary-color: #ffffff;
+  --jse-button-secondary-background: rgba(15, 23, 42, 0.06);
+  --jse-button-secondary-background-highlight: rgba(15, 23, 42, 0.1);
   --jse-button-secondary-color: var(--ink);
-  --jse-a-color: var(--ink);
-  --jse-a-color-highlight: #000;
+  --jse-a-color: var(--accent);
+  --jse-a-color-highlight: #0055b3;
   --jse-svelte-select-border: 1px solid var(--hair-strong);
-  --jse-svelte-select-border-radius: 10px;
-  --jse-item-is-active-bg: var(--primary);
+  --jse-svelte-select-border-radius: 12px;
+  --jse-item-is-active-bg: var(--accent);
 
   --jse-error-color: var(--err);
-  --jse-message-error-background: #fbe9e7;
-  --jse-message-error-color: #8f2a21;
-  --jse-message-warning-background: #fbf1dc;
-  --jse-message-warning-color: #6e4a0e;
-  --jse-message-success-background: #e3f2e9;
-  --jse-message-success-color: #1d5c39;
-  --jse-message-info-background: var(--well);
+  --jse-message-error-background: rgba(254, 226, 226, 0.9);
+  --jse-message-error-color: #991b1b;
+  --jse-message-warning-background: rgba(254, 243, 199, 0.9);
+  --jse-message-warning-color: #92400e;
+  --jse-message-success-background: rgba(220, 252, 231, 0.92);
+  --jse-message-success-color: #166534;
+  --jse-message-info-background: rgba(241, 245, 249, 0.9);
   --jse-message-info-color: var(--ink-2);
-  --jse-message-action-background: rgba(255, 255, 255, 0.7);
-  --jse-message-action-background-highlight: #fff;
+  --jse-message-action-background: rgba(255, 255, 255, 0.78);
+  --jse-message-action-background-highlight: #ffffff;
 }
 
-* {
-  box-sizing: border-box;
+.dark {
+  --canvas: #090b10;
+  --glass-bg: rgba(20, 24, 34, 0.58);
+  --glass-bg-strong: rgba(24, 29, 42, 0.76);
+  --glass-well: rgba(10, 13, 20, 0.48);
+  --glass-border: rgba(255, 255, 255, 0.13);
+  --glass-border-outer: rgba(0, 0, 0, 0.55);
+  --glass-specular: rgba(255, 255, 255, 0.22);
+  --glass-shadow:
+    0 1px 0 0 var(--glass-specular) inset,
+    0 0 0 1px var(--glass-border) inset,
+    0 0 0 1px var(--glass-border-outer),
+    0 24px 60px -20px rgba(0, 0, 0, 0.65),
+    0 6px 18px -6px rgba(0, 0, 0, 0.4);
+  --glass-shadow-pop:
+    0 1px 0 0 rgba(255, 255, 255, 0.24) inset,
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 28px 64px -16px rgba(0, 0, 0, 0.78);
+
+  --card: rgba(20, 24, 34, 0.62);
+  --card-raised: rgba(32, 38, 52, 0.82);
+  --well: rgba(255, 255, 255, 0.06);
+
+  --ink: #f8fafc;
+  --ink-2: #cbd5e1;
+  --ink-3: #94a3b8;
+  --ink-4: #64748b;
+  --hair: rgba(255, 255, 255, 0.09);
+  --hair-strong: rgba(255, 255, 255, 0.16);
+
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.2);
+  --primary: #0a84ff;
+  --ok: #30d158;
+  --err: #ff453a;
+  --warn: #ffd60a;
+
+  --select-tint: rgba(10, 132, 255, 0.22);
+  --select-tint-soft: rgba(10, 132, 255, 0.11);
+  --select-line: rgba(10, 132, 255, 0.36);
+  --hover-tint: rgba(255, 255, 255, 0.06);
+
+  /* vanilla-jsoneditor theme — Dark Obsidian Liquid Glass */
+  --jse-theme-color-highlight: rgba(255, 255, 255, 0.08);
+  --jse-panel-button-background-highlight: rgba(255, 255, 255, 0.08);
+  --jse-navigation-bar-background-highlight: rgba(255, 255, 255, 0.08);
+
+  --jse-key-color: #e2e8f0;
+  --jse-value-color: #f8fafc;
+  --jse-value-color-string: #6ee7b7;
+  --jse-value-color-url: #6ee7b7;
+  --jse-value-color-number: #7dd3fc;
+  --jse-value-color-boolean: #fdba74;
+  --jse-value-color-null: #d8b4fe;
+  --jse-delimiter-color: rgba(255, 255, 255, 0.32);
+
+  --jse-hover-background-color: rgba(255, 255, 255, 0.05);
+  --jse-active-line-background-color: rgba(255, 255, 255, 0.045);
+  --jse-search-match-color: rgba(250, 204, 21, 0.32);
+  --jse-collapsed-items-background-color: rgba(255, 255, 255, 0.07);
+
+  --jse-tag-background: rgba(255, 255, 255, 0.1);
+  --jse-table-header-background: rgba(30, 36, 50, 0.72);
+  --jse-table-header-background-highlight: rgba(45, 54, 74, 0.85);
+  --jse-table-row-odd-background: rgba(255, 255, 255, 0.03);
+
+  --jse-context-menu-background: rgba(24, 29, 42, 0.94);
+  --jse-context-menu-background-highlight: rgba(10, 132, 255, 0.22);
+  --jse-context-menu-pointer-background-highlight: rgba(255, 255, 255, 0.12);
+  --jse-context-menu-pointer-hover-background: rgba(255, 255, 255, 0.08);
+  --jse-context-menu-tip-background: rgba(255, 255, 255, 0.08);
+
+  --jse-modal-background: rgba(22, 27, 38, 0.94);
+  --jse-overlay-background: rgba(0, 0, 0, 0.56);
+  --jse-modal-code-background: rgba(255, 255, 255, 0.06);
+  --jse-modal-editor-theme-color-highlight: rgba(255, 255, 255, 0.08);
+  --jse-input-background: rgba(15, 19, 28, 0.85);
+  --jse-button-background: rgba(36, 43, 58, 0.9);
+  --jse-button-background-highlight: rgba(51, 60, 80, 0.95);
+  --jse-button-secondary-background: rgba(255, 255, 255, 0.08);
+  --jse-button-secondary-background-highlight: rgba(255, 255, 255, 0.14);
+
+  --jse-message-error-background: rgba(127, 29, 29, 0.85);
+  --jse-message-error-color: #fecaca;
+  --jse-message-warning-background: rgba(120, 53, 15, 0.85);
+  --jse-message-warning-color: #fde68a;
+  --jse-message-success-background: rgba(20, 83, 45, 0.85);
+  --jse-message-success-color: #bbf7d0;
+  --jse-message-info-background: rgba(30, 41, 59, 0.88);
+  --jse-message-action-background: rgba(255, 255, 255, 0.14);
+  --jse-message-action-background-highlight: rgba(255, 255, 255, 0.24);
 }
 
-html,
-body {
-  margin: 0;
-  min-height: 100%;
-  background: var(--canvas);
-  color: var(--ink);
+@layer base {
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+
+  body {
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: var(--select-line);
+    color: var(--ink);
+  }
 }
 
-body {
-  font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
+/* ==========================================================================
+   Spatial Ambient Backdrop (gives WebGL2 Liquid Glass rich optics to refract)
+   ========================================================================== */
+
+.ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(186, 224, 255, 0.72) 0%, transparent 55%),
+    radial-gradient(100% 85% at 88% 8%, rgba(221, 214, 254, 0.65) 0%, transparent 52%),
+    radial-gradient(95% 80% at 50% 100%, rgba(165, 243, 252, 0.5) 0%, transparent 58%),
+    linear-gradient(180deg, #f3f6fc 0%, #e7edf7 50%, #edf1f8 100%);
+  transition: background 400ms var(--ease-out);
 }
 
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
+.dark .ambient-backdrop {
+  background:
+    radial-gradient(110% 80% at 15% 0%, rgba(14, 78, 168, 0.36) 0%, transparent 56%),
+    radial-gradient(95% 85% at 86% 12%, rgba(88, 28, 135, 0.3) 0%, transparent 52%),
+    radial-gradient(90% 80% at 52% 100%, rgba(13, 116, 144, 0.24) 0%, transparent 56%),
+    linear-gradient(180deg, #07090e 0%, #0b0f19 52%, #080b12 100%);
 }
 
-:where(button, input, textarea, a):focus-visible {
-  outline: 2px solid var(--ink-2);
-  outline-offset: 2px;
+.ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  will-change: transform;
+  opacity: 0.72;
 }
 
-/* 文本选中态：一层冷调薄雾，不抢走 JSON 的语义色。 */
-::selection {
-  background: var(--select-line);
-  color: var(--ink);
+.ambient-orb-1 {
+  top: -120px;
+  left: -80px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.42), rgba(59, 130, 246, 0.08) 68%, transparent);
+  animation: orb-drift-1 26s ease-in-out infinite alternate;
 }
 
-/* ---------- 外框 ---------- */
+.ambient-orb-2 {
+  top: -90px;
+  right: -60px;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.38), rgba(236, 72, 153, 0.06) 68%, transparent);
+  animation: orb-drift-2 32s ease-in-out infinite alternate;
+}
+
+.ambient-orb-3 {
+  bottom: -160px;
+  left: 28%;
+  width: 560px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.3), rgba(14, 165, 233, 0.06) 70%, transparent);
+  animation: orb-drift-3 30s ease-in-out infinite alternate;
+}
+
+.ambient-orb-4 {
+  top: 38%;
+  right: 18%;
+  width: 340px;
+  height: 340px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.16), transparent 70%);
+  animation: orb-drift-2 38s ease-in-out infinite alternate-reverse;
+}
+
+.dark .ambient-orb-1 {
+  background: radial-gradient(circle, rgba(10, 132, 255, 0.34), rgba(56, 189, 248, 0.06) 68%, transparent);
+}
+
+.dark .ambient-orb-2 {
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.3), rgba(192, 132, 252, 0.05) 68%, transparent);
+}
+
+.dark .ambient-orb-3 {
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.24), rgba(14, 165, 233, 0.04) 70%, transparent);
+}
+
+.dark .ambient-orb-4 {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.18), transparent 70%);
+}
+
+/* Fine optical grid — makes clear GlassButton & GlassTabs rim refraction visible */
+.ambient-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.042) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.042) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
+}
+
+.dark .ambient-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+@keyframes orb-drift-1 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(48px, 34px, 0) scale(1.08);
+  }
+}
+
+@keyframes orb-drift-2 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-42px, 28px, 0) scale(1.06);
+  }
+}
+
+@keyframes orb-drift-3 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(32px, -36px, 0) scale(1.07);
+  }
+}
+
+/* ==========================================================================
+   Spatial App Shell & Frosted Liquid Glass Surfaces
+   ========================================================================== */
 
 .app {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -194,7 +433,7 @@ textarea {
 
 .topbar {
   flex: none;
-  height: 64px;
+  height: 74px;
   padding: 0 24px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -202,200 +441,42 @@ textarea {
   gap: 16px;
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  text-decoration: none;
-  justify-self: start;
-}
-
-.brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.topbar-note {
-  justify-self: end;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
 .stage {
   flex: 1;
   min-height: 0;
-  padding: 0 24px 24px;
-  animation: stage-in 420ms var(--ease-out) both;
+  padding: 0 22px 22px;
+  animation: stage-in 380ms var(--ease-out) both;
 }
 
 @keyframes stage-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(8px) scale(0.996);
   }
 }
 
-/* ---------- 分段控件 ---------- */
-
-.segmented {
-  position: relative;
-  display: inline-flex;
-  padding: 4px;
-  border-radius: var(--radius-ctl);
-  background: rgba(29, 29, 31, 0.06);
-  box-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.06);
-  isolation: isolate;
+.liquid-surface {
+  background: var(--glass-bg);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
 }
 
-.segmented-thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 0;
-  border-radius: var(--radius-ctl);
-  background: var(--card-raised);
-  box-shadow: var(--shadow-thumb);
-  z-index: -1;
-}
-
-.segmented[data-animated] .segmented-thumb {
-  transition:
-    transform 320ms var(--ease-out),
-    width 320ms var(--ease-out);
-}
-
-.segmented-option {
-  border: 0;
-  background: none;
-  cursor: pointer;
-  padding: 0 22px;
-  height: 34px;
-  border-radius: var(--radius-ctl);
-  font-size: 14px;
-  font-weight: 500;
-  color: #55555b;
-  white-space: nowrap;
-  transition: color 200ms;
-}
-
-.segmented-option:hover {
-  color: var(--ink-2);
-}
-
-.segmented-option[aria-checked='true'] {
-  color: var(--ink);
-}
-
-.segmented-sm {
-  padding: 3px;
-}
-
-.segmented-sm .segmented-thumb {
-  top: 3px;
-  bottom: 3px;
-}
-
-.segmented-sm .segmented-option {
-  height: 28px;
-  padding: 0 12px;
-  font-size: 13px;
-}
-
-/* ---------- 通用控件 ---------- */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--radius-ctl);
-  background: var(--card-raised);
-  box-shadow: var(--shadow-thumb);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    transform 120ms,
-    background 200ms,
-    box-shadow 200ms;
-}
-
-.btn:hover:not(:disabled) {
-  background: #fff;
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.btn-quiet {
-  background: transparent;
-  box-shadow: none;
-}
-
-.btn-quiet:hover:not(:disabled) {
-  background: rgba(29, 29, 31, 0.05);
-}
-
-.btn-primary {
-  background: var(--primary);
-  color: #fff;
+.liquid-subsurface {
+  background: var(--glass-well);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-radius: var(--radius-sub);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.12) inset,
-    0 6px 14px -6px rgba(20, 20, 24, 0.5);
+    0 1px 0 0 rgba(255, 255, 255, 0.55) inset,
+    0 0 0 1px var(--hair);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: #111113;
-}
-
-.btn-primary:disabled {
-  opacity: 1;
-  background: rgba(29, 29, 31, 0.07);
-  color: var(--ink-4);
-  box-shadow: none;
-}
-
-.btn-sm {
-  height: 30px;
-  padding: 0 14px;
-  font-size: 13px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 11px;
-  border-radius: var(--radius-ctl);
-  background: rgba(29, 29, 31, 0.06);
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.chip::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.5;
+.dark .liquid-subsurface {
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.1) inset,
+    0 0 0 1px var(--hair);
 }
 
 .icon {
@@ -403,195 +484,77 @@ textarea {
   flex: none;
 }
 
-.icon-btn {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition:
-    background 160ms,
-    color 160ms,
-    transform 120ms;
-}
+/* ==========================================================================
+   Status Pills
+   ========================================================================== */
 
-.icon-btn:hover {
-  background: rgba(29, 29, 31, 0.06);
-  color: var(--ink);
-}
-
-.icon-btn:active {
-  transform: scale(0.92);
-}
-
-.icon-btn[aria-pressed='true'] {
-  background: var(--primary);
-  color: #fff;
-}
-
-/* ---------- 卡片 ---------- */
-
-.card {
-  background: var(--card);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 24px 18px;
-}
-
-.card-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-}
-
-.card-sub {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--ink-3);
-}
-
-.card-body {
-  padding: 0 24px 24px;
-}
-
-.card-foot {
-  display: flex;
-  gap: 8px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--hair);
-  background: rgba(29, 29, 31, 0.015);
-}
-
-.field {
-  width: 100%;
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--hair-strong);
-  border-radius: var(--radius-field);
-  background: var(--card-raised);
-  font-size: 14px;
-  color: var(--ink);
-  transition:
-    border-color 160ms,
-    box-shadow 160ms;
-}
-
-.field::placeholder {
-  color: var(--ink-4);
-}
-
-.field:focus {
-  outline: none;
-  border-color: rgba(29, 29, 31, 0.35);
-  box-shadow: 0 0 0 4px rgba(29, 29, 31, 0.06);
-}
-
-.field[aria-invalid='true'] {
-  border-color: var(--err);
-}
-
-.field-area {
-  height: 168px;
-  padding: 14px 16px;
-  resize: vertical;
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.hint {
-  margin: 10px 2px 0;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.toggle-row small {
-  display: block;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.toggle {
-  position: relative;
+.status-pill {
   flex: none;
-  width: 50px;
-  height: 30px;
-}
-
-.toggle input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.toggle span {
-  position: absolute;
-  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 25px;
+  padding: 0 10px;
   border-radius: var(--radius-ctl);
-  background: rgba(29, 29, 31, 0.1);
-  box-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.1);
-  pointer-events: none;
-  transition: background 220ms;
+  background: rgba(15, 23, 42, 0.055);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
-.toggle span::after {
+.dark .status-pill {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+
+.status-pill::before {
   content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(20, 20, 24, 0.25);
-  transition: transform 260ms var(--ease-out);
+  background: currentColor;
+  opacity: 0.85;
 }
 
-.toggle input:checked + span {
-  background: var(--primary);
+.status-pill-ok {
+  color: var(--ok);
+  background: rgba(31, 138, 76, 0.12);
 }
 
-.toggle input:checked + span::after {
-  transform: translateX(20px);
+.dark .status-pill-ok {
+  background: rgba(48, 209, 88, 0.16);
 }
 
-.toggle input:focus-visible + span {
-  outline: 2px solid var(--ink-2);
-  outline-offset: 2px;
+.status-pill-error {
+  color: var(--err);
+  background: rgba(217, 56, 44, 0.12);
 }
 
-/* ---------- JSON 工具 ---------- */
+.dark .status-pill-error {
+  background: rgba(255, 69, 58, 0.18);
+}
+
+.status-pill-diff {
+  color: #9a6700;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.dark .status-pill-diff {
+  color: #ffd60a;
+  background: rgba(255, 214, 10, 0.16);
+}
+
+/* ==========================================================================
+   JSON Editor Workspace
+   ========================================================================== */
 
 .json-tool {
   position: relative;
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -607,15 +570,10 @@ textarea {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--card);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  /* visible so the tree context menu is never cut off by the card edge */
+  /* visible so the tree context menu is never clipped by the card edge */
   overflow: visible;
 }
 
-/* 只给最外层的编辑面收底角。树里的每个节点也有 .jse-contents，
-   如果一起收角，选中一行就会变成一块大圆角。 */
 .doc-body .jse-tree-mode > .jse-contents,
 .doc-body .jse-text-mode > .jse-contents,
 .doc-body .jse-table-mode > .jse-contents,
@@ -626,10 +584,10 @@ textarea {
 
 .doc-head {
   flex: none;
-  padding: 12px 12px 12px 22px;
+  padding: 12px 14px 12px 20px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   border-bottom: 1px solid var(--hair);
 }
 
@@ -643,89 +601,42 @@ textarea {
 
 .doc-name {
   flex: 0 1 auto;
-  /* The name field is invisible until hovered, so it must hug its text: a
-     stretched input pushes the validity chip away from the title. */
   width: auto;
   field-sizing: content;
-  max-width: 220px;
+  max-width: 210px;
   min-width: 60px;
   height: 32px;
   margin-left: -8px;
-  padding: 0 8px;
+  padding: 0 9px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  color: var(--ink);
   text-overflow: ellipsis;
   transition:
     background 160ms,
-    border-color 160ms;
+    border-color 160ms,
+    box-shadow 160ms;
 }
 
 .doc-name:hover {
-  background: rgba(29, 29, 31, 0.04);
+  background: var(--hover-tint);
 }
 
 .doc-name:focus {
   outline: none;
   background: var(--card-raised);
-  border-color: var(--hair-strong);
-}
-
-.status {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-ctl);
-  background: rgba(29, 29, 31, 0.06);
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.status::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.8;
-}
-
-.status-ok {
-  color: var(--ok);
-  background: rgba(47, 138, 87, 0.1);
-}
-
-.status-error {
-  color: var(--err);
-  background: rgba(200, 69, 58, 0.1);
-}
-
-.status-diff {
-  color: #7a5a06;
-  background: rgba(212, 165, 20, 0.18);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .doc-tools {
   display: flex;
   align-items: center;
-  gap: 1px;
-}
-
-.doc-tools .icon-btn {
-  width: 30px;
-  height: 30px;
-}
-
-.doc-tools-gap {
-  width: 6px;
+  gap: 8px;
 }
 
 .doc-body {
@@ -739,1161 +650,26 @@ textarea {
   inset: 0;
 }
 
-/* 编辑器内部：让库的菜单条融进卡片 */
-.json-panel-editor .jse-main {
-  min-height: 0;
+/* Dark mode polish for vanilla-jsoneditor elements with light defaults */
+.dark .json-panel-editor .jse-contextmenu,
+.dark .json-panel-editor .jse-search-box,
+.dark .json-panel-editor .jse-tooltip {
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
 
-.json-panel-editor .jse-menu {
-  padding: 6px 12px;
-  gap: 2px;
-  border-bottom: 1px solid var(--hair);
+.dark .json-panel-editor .jse-message.jse-success {
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.5);
 }
 
-.json-panel-editor .jse-menu .jse-button {
-  border-radius: 9px !important;
-  color: var(--ink-2) !important;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-.json-panel-editor .jse-menu .jse-button:hover:not(:disabled),
-.json-panel-editor .jse-menu .jse-button:focus-visible {
-  color: var(--ink) !important;
-}
-
-.json-panel-editor .jse-menu .jse-button:disabled {
-  color: var(--ink-4) !important;
-  opacity: 0.6;
-}
-
-.json-panel-editor .jse-menu .jse-separator {
-  background: var(--hair-strong) !important;
-  margin: 8px 6px !important;
-  width: 1px !important;
-}
-
-.json-panel-editor .jse-contents,
-.json-panel-editor .jse-text-mode,
-.json-panel-editor .jse-tree-mode,
-.json-panel-editor .jse-table-mode {
-  border: 0 !important;
-}
-
-.json-panel-editor .cm-gutters {
-  background: transparent !important;
-  border-right: 1px solid var(--hair) !important;
-  color: var(--ink-4) !important;
-}
-
-.json-panel-editor .cm-activeLineGutter {
-  background: transparent !important;
-  color: var(--ink-2) !important;
-}
-
-/* 文本模式的折叠箭头：库自带的是 ⌄ / › 两个字形，在等宽字体里一个偏扁、
-   一个偏细。这里换成更克制的细线雪佛龙，并给箭头留出 16px 的独立栏位；
-   原来的 8px 会让箭头贴着行号，看起来像一串杂点。 */
-.json-panel-editor .cm-foldGutter .cm-gutterElement span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 22px;
-  padding: 0;
-  border-radius: 5px;
-  font-size: 0;
-  color: transparent;
-  vertical-align: top;
-  transition: background 120ms;
-}
-
-.json-panel-editor .cm-foldGutter .cm-gutterElement span::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-right: 1.5px solid var(--ink-4);
-  border-bottom: 1.5px solid var(--ink-4);
-  transform: translateY(-1.5px) rotate(45deg);
-}
-
-.json-panel-editor .cm-foldGutter .cm-gutterElement span[title='Unfold line']::before {
-  transform: translateX(-1px) rotate(-45deg);
-}
-
-.json-panel-editor .cm-foldGutter .cm-gutterElement span:hover {
-  background: rgba(29, 29, 31, 0.06);
-}
-
-.json-panel-editor .cm-foldGutter .cm-gutterElement span:hover::before {
-  border-color: var(--ink-2);
-}
-
-.json-panel-editor .jse-status-bar {
-  padding: 6px 14px;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-.json-panel-editor .jse-message {
-  /* 底部留白，提示条浮在卡片里而不是贴死底边。 */
-  margin: 10px 12px 12px;
-  border-radius: 14px;
-  font-family: var(--sans);
-  font-size: 13px;
-  padding: 8px 8px 8px 14px;
-}
-
-/* 库把提示文案声明成等宽字体，且选择器权重更高；改回界面字体。 */
-.json-panel-editor .jse-message .jse-text {
-  font-family: var(--sans);
-}
-
-.json-panel-editor .jse-message .jse-actions {
-  align-items: center;
-}
-
-/* 库里的按钮是「图标 + 空格 + 文字」的基线排版，图标会偏高。
-   改成 flex 居中，并给图标和文字之间一个固定间距。 */
-.json-panel-editor .jse-message .jse-actions button,
-.json-panel-editor .jse-message .jse-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 14px !important;
-  border-radius: var(--radius-ctl) !important;
-  font-family: var(--sans);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.json-panel-editor .jse-message .jse-actions button svg {
-  display: block;
-  flex: none;
-}
-
-/* 修复提示条里的「Ok / 手动修复」在库里都带 primary 类，
-   结果两个按钮长得一样重；把第一个恢复成真正的主动作。 */
-.json-panel-editor .jse-message .jse-actions button {
-  background: rgba(255, 255, 255, 0.72) !important;
-  color: #1d5c39 !important;
-  box-shadow: inset 0 0 0 1px rgba(29, 92, 57, 0.16);
-  transition:
-    background 160ms,
-    box-shadow 160ms;
-}
-
-.json-panel-editor .jse-message .jse-actions button:first-child {
-  background: var(--primary) !important;
-  color: #fff !important;
-  box-shadow: none;
-}
-
-.json-panel-editor .jse-message .jse-actions button:hover {
-  background: rgba(255, 255, 255, 0.95) !important;
-}
-
-.json-panel-editor .jse-message .jse-actions button:first-child:hover {
-  background: #000 !important;
-}
-
-.json-panel-editor .jse-navigation-bar {
-  padding: 0 10px;
-  border-bottom: 1px solid var(--hair);
-  font-size: 12.5px;
-}
-
-body .json-panel-editor .jse-navigation-bar-button {
-  border-radius: 7px;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  height: 32px;
-  margin-right: 6px;
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--hair-strong) !important;
-  border-radius: 10px;
-  background: var(--card-raised);
-  transition:
-    border-color 160ms,
-    box-shadow 160ms;
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor:focus-within {
-  border-color: rgba(29, 29, 31, 0.35) !important;
-  box-shadow: 0 0 0 3px rgba(29, 29, 31, 0.06);
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor.error {
-  border-color: var(--err) !important;
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor input.jse-navigation-bar-text {
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  padding: 0 !important;
-  border: 0;
-  background: transparent !important;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--ink) !important;
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor button {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor button:hover {
-  background: rgba(29, 29, 31, 0.06);
-  color: var(--ink);
-}
-
-body .json-panel-editor .jse-navigation-bar-path-editor button svg {
-  width: 14px;
-  height: 14px;
-}
-
-body .json-panel-editor .jse-navigation-bar-edit {
-  flex: 0 0 30px !important;
-  width: 30px;
-  height: 30px;
-  margin-left: auto;
-  padding: 0 !important;
-  display: grid !important;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--ink-3) !important;
-  background: transparent !important;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-body .json-panel-editor .jse-navigation-bar-edit .jse-navigation-bar-space {
-  display: none;
-}
-
-body .json-panel-editor .jse-navigation-bar-edit:hover,
-body .json-panel-editor .jse-navigation-bar-edit.editing {
-  background: rgba(29, 29, 31, 0.06) !important;
-  color: var(--ink) !important;
-}
-
-body .json-panel-editor .jse-navigation-bar-edit svg {
-  width: 15px;
-  height: 15px;
-}
-
-/* ===== 树视图 hover =====
-   北极星：悬停是点击落点的预演。
-   - 叶子键/值 → 一颗和选中同族的冷调圆角胶囊；
-   - 展开的对象/数组括号 → 一整块圆角薄雾，预示整块会被选中；
-   - 行尾空白 → 快速扫过不响应，停顿后线从左侧“生长”出来提示插入位置；
-   - 行尾加号 → 安静的发丝圆钮，不再是带阴影的悬浮控件。 */
-
-body .json-panel-editor .jse-expand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--jse-line-height, 22px);
-  line-height: 1;
-  vertical-align: top;
-  border-radius: 6px;
-  color: var(--ink-4);
-  transition:
-    background-color 130ms var(--ease-out),
-    color 130ms var(--ease-out);
-}
-
-body .json-panel-editor .jse-expand:hover {
-  background: rgba(29, 29, 31, 0.05);
-  color: var(--ink-2);
-  opacity: 1;
-}
-
-body .json-panel-editor .jse-expand svg {
-  display: block;
-}
-
-/* 库里默认的 hover 底色是一层铺在 key-outer / value-outer / meta / footer
-   上的直角灰块。树视图里全部撤掉，hover 视觉只由下面的 token 胶囊和
-   对象整块薄雾承担；文本、表格模式不受影响。 */
-body .json-panel-editor .jse-tree-mode {
-  --jse-hover-background-color: transparent;
-}
-
-/* 叶子键 / 值：token 本身变成冷调圆角胶囊。 */
-body .json-panel-editor .jse-key,
-body .json-panel-editor .jse-value {
-  border-radius: 5px;
-  background: transparent;
-  transition: background-color 120ms var(--ease-out);
-}
-
-/* 故意不用 body 前缀压特异性：让后面 diff 区块里
-   `.diff-changed/.diff-removed/.diff-added .jse-key|.jse-value`（同为 3 个类，
-   但定义更靠后）在差异行 hover 时仍能保住自己的差异底色。 */
-.json-panel-editor .jse-key-outer:hover > .jse-key,
-.json-panel-editor .jse-value-outer:hover > .jse-value {
-  background: var(--hover-tint);
-}
-
-/* 收起的对象/数组（`[ 34 items ]`、`{}`）：整段 meta 共用一颗胶囊；
-   展开的对象不在这里处理——悬停它的括号走下面的整块薄雾。
-   差异行（diff-changed/added/removed）已有整行状态色，不再叠加 hover。 */
-body .json-panel-editor .jse-json-node:not(:has(.jse-items, .jse-props)):not([class*='diff-']) .jse-meta-inner {
-  border-radius: 5px;
-  transition: background-color 120ms var(--ease-out);
-}
-
-body
-  .json-panel-editor
-  .jse-json-node:not(:has(.jse-items, .jse-props)):not([class*='diff-'])
-  .jse-meta:hover
-  .jse-meta-inner {
-  background: var(--hover-tint);
-}
-
-/* 展开的对象/数组：悬停括号时，用一整块圆角薄雾预示整块会被选中，
-   从折叠箭头列一直盖到闭合括号行；子行自己的胶囊压在上面，层级清楚。
-   只在节点处于展开（DOM 里有 .jse-items / .jse-props）、未选中、非差异行时出现。 */
-body
-  .json-panel-editor
-  .jse-json-node.jse-hovered:not(.jse-selected):not(.jse-selected-value):not([class*='diff-']):has(.jse-items, .jse-props) {
-  isolation: isolate;
-}
-
-body
-  .json-panel-editor
-  .jse-json-node.jse-hovered:not(.jse-selected):not(.jse-selected-value):not([class*='diff-']):has(.jse-items, .jse-props)::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--jse-indent-size, calc(1em + 4px)) - 22px);
-  right: 24px;
-  z-index: -1;
-  border-radius: 7px;
-  background: var(--hover-tint);
-}
-
-body .json-panel-editor .jse-json-node.jse-hovered:has(.jse-items, .jse-props) .jse-header .jse-meta {
-  color: var(--ink-3);
-}
-
-/* 选中态下 hover 不要再盖一层；库里本来就给了 inherit，这里兜底。
-   差异行同理：整行的黄/红/绿就是当前状态，hover 不引入第二套颜色。 */
-body .json-panel-editor .jse-json-node.jse-selected .jse-key-outer:hover > .jse-key,
-body .json-panel-editor .jse-json-node.jse-selected .jse-value-outer:hover > .jse-value,
-body .json-panel-editor .jse-json-node.jse-selected-value .jse-key-outer:hover > .jse-key,
-body .json-panel-editor .jse-json-node.jse-selected-value .jse-value-outer:hover > .jse-value,
-.json-panel-editor .jse-key-outer.jse-selected-key:hover > .jse-key,
-.json-panel-editor .jse-json-node[class*='diff-'] .jse-key-outer:hover > .jse-key,
-.json-panel-editor .jse-json-node[class*='diff-'] .jse-value-outer:hover > .jse-value {
-  background: transparent;
-}
-
-/* 行尾加号：打开节点操作菜单。收进 22px 行高，去掉阴影，只留一圈发丝边；
-   ::after 是文字与按钮之间 6px 的透明命中带，鼠标移过去途中不会断开 hover。 */
-body .json-panel-editor .jse-context-menu-pointer {
-  top: 0;
-  right: -28px;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--ink-3);
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.85);
-  transition:
-    opacity 120ms var(--ease-out),
-    transform 120ms var(--ease-out),
-    background-color 120ms var(--ease-out),
-    box-shadow 120ms var(--ease-out),
-    color 120ms var(--ease-out);
-}
-
-body .json-panel-editor .jse-context-menu-pointer::after {
-  content: '';
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  left: -6px;
-  width: 6px;
-}
-
-body .json-panel-editor .jse-context-menu-pointer .fa-icon {
-  display: none;
-}
-
-body .json-panel-editor .jse-context-menu-pointer::before {
-  content: '+';
-  font: 500 15px/1 var(--sans);
-  transform: translateY(-0.5px);
-}
-
-body .json-panel-editor .jse-key-outer.jse-selected-key {
-  /* 选中键时让按钮相对整行内容定位，避免落在冒号上。 */
-  position: static;
-}
-
-/* 让行内容成为按钮定位的参照：选中键时按钮会落到整行内容（键 + 值）右侧。 */
-body .json-panel-editor .jse-tree-mode .jse-contents {
-  position: relative;
-}
-
-body .json-panel-editor .jse-key-outer:hover .jse-context-menu-pointer,
-body .json-panel-editor .jse-value-outer:hover .jse-context-menu-pointer,
-body .json-panel-editor .jse-contents:hover .jse-context-menu-pointer,
-body .json-panel-editor .jse-header:hover .jse-context-menu-pointer,
-body .json-panel-editor .jse-context-menu-pointer:hover,
-body .json-panel-editor .jse-context-menu-pointer:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: scale(1);
-}
-
-body .json-panel-editor .jse-context-menu-pointer:not(.jse-insert):hover {
-  background: var(--card-raised) !important;
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1px var(--hair-strong),
-    0 1px 3px rgba(30, 32, 40, 0.12) !important;
-}
-
-body .json-panel-editor .jse-context-menu-pointer:not(.jse-insert):active {
-  background: var(--well) !important;
-  transform: scale(0.92);
-}
-
-/* 插入点：行尾空白是触发区。快速扫过树时不希望满屏都是线，所以加一道
-   停顿意图门——线用 150ms 延迟 + 从左向右的生长动画出现，离开则立刻
-   收起（基础规则里 transition 无延迟）。线本身 0 高度，可见的细线和命中
-   带都由 ::before 承担；点击命中带打开插入菜单的逻辑在 JsonPanel 里。 */
-body .json-panel-editor .jse-insert-area {
-  max-width: none !important;
-  margin-right: 28px !important;
-  z-index: 4;
-  outline: 0 !important;
-}
-
-body .json-panel-editor .jse-insert-area::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  right: 0;
-  left: 0;
-  height: 16px;
-  cursor: pointer;
-  pointer-events: none;
-  background-image: linear-gradient(
-    to right,
-    var(--select-line) 0,
-    var(--select-line) 62%,
-    transparent 96%
-  );
-  background-repeat: no-repeat;
-  background-position: left center;
-  background-size: 0 1px;
-}
-
-/* 插入点节点在鼠标进入触发区时才被库挂进 DOM，且一挂进来就带 jse-hovered，
-   transition 不会在挂载时触发，所以用入场动画：150ms 停顿意图门之后，
-   线从左向右 200ms 长出；fill-mode: both 保证延迟期内保持 0 宽度不可见。
-   鼠标离开时节点直接卸载，线即时消失（离开比进入快）。 */
-body .json-panel-editor .jse-insert-area.jse-hovered::before {
-  pointer-events: auto;
-  animation: tree-insert-line-in 200ms var(--ease-out) 150ms both;
-}
-
-/* 选中插入点后也不常驻线条（保持“只在 hover 时出现”的约定）。 */
-body .json-panel-editor .jse-insert-area.jse-selected::before {
-  animation: none !important;
-  background-size: 0 1px !important;
-}
-
-@keyframes tree-insert-line-in {
-  from {
-    background-size: 0 1px;
-  }
-  to {
-    background-size: 100% 1px;
-  }
-}
-
-/* 减少动态偏好：动画与停顿门一起去掉，线即时到位，信息不缺席。 */
-@media (prefers-reduced-motion: reduce) {
-  body .json-panel-editor .jse-insert-area.jse-hovered::before {
-    animation: none;
-    background-size: 100% 1px;
-  }
-}
-
-/* 插入点自带的动作按钮只是给 JS 触发菜单用的锚点，视觉上完全隐藏。 */
-body .json-panel-editor .jse-context-menu-pointer.jse-insert,
-body .json-panel-editor .jse-context-menu-pointer.jse-insert:hover,
-body .json-panel-editor .jse-context-menu-pointer.jse-insert:focus-visible {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  transform: none !important;
-}
-
-/* 面包屑的兄弟节点下拉：选中项不再是黑底透明字，改成浅瓷底 + 墨色字，
-   右侧留一个小圆点作为当前项的锚。 */
-body .json-panel-editor .jse-navigation-bar-dropdown {
-  min-width: 150px;
-  padding: 6px;
-  gap: 6px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: var(--shadow-pop) !important;
-  color: var(--ink);
-}
-
-body .json-panel-editor .jse-navigation-bar-dropdown button.jse-navigation-bar-dropdown-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 32px;
-  padding: 0 10px !important;
-  border-radius: 4px;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-
-body .json-panel-editor .jse-navigation-bar-dropdown button.jse-navigation-bar-dropdown-item:hover,
-body .json-panel-editor .jse-navigation-bar-dropdown button.jse-navigation-bar-dropdown-item:focus {
-  background: var(--well) !important;
-  color: var(--ink) !important;
-}
-
-body .json-panel-editor .jse-navigation-bar-dropdown button.jse-navigation-bar-dropdown-item.jse-selected {
-  background: var(--select-tint) !important;
-  color: var(--ink) !important;
-  font-weight: 500;
-}
-
-body .json-panel-editor .jse-navigation-bar-dropdown button.jse-navigation-bar-dropdown-item.jse-selected::after {
-  content: '';
-  flex: none;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--ink-2);
-}
-
-/* 搜索面板：库自带的是 3px 直角 + 浏览器默认控件，改成和站点一致的浮层。 */
-div.jse-search-box {
-  border: 1px solid var(--hair-strong) !important;
-  border-radius: 12px !important;
-  background: #fff !important;
-  overflow: hidden;
-}
-
-div.jse-search-box .jse-search-form {
-  /* 库里的同名规则用 `stretch` 且选择器权重更高，26px 的图标按钮会被顶到
-     30px 行的上沿。强制居中，整行图标才和输入框齐平。 */
-  align-items: center !important;
-  gap: 4px;
-  padding: 5px 6px;
-}
-
-div.jse-search-box .jse-search-contents {
-  padding: 0 !important;
-  gap: 4px;
-}
-
-/* 左侧的替换开关在库里自带一块灰底，看起来像播放按钮；改成安静的图标按钮。 */
-div.jse-search-box .jse-replace-toggle {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  margin: 0;
-  padding: 0 !important;
-  /* 库里的 `.jse-search-form button` 会把按钮设成 display:block，
-     行内 SVG 便按 baseline 排版，三角图标因此整体偏高。这里强制 grid
-     居中并清掉 line-height，让图标在按钮里真正居中。 */
-  display: grid !important;
-  place-items: center;
-  line-height: 0;
-  border-radius: 7px;
-  background: transparent !important;
-  color: var(--ink-4) !important;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-div.jse-search-box .jse-replace-toggle:hover {
-  background: rgba(29, 29, 31, 0.06) !important;
-  color: var(--ink) !important;
-}
-
-div.jse-search-box .jse-search-icon {
-  width: 24px !important;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 0;
-  color: var(--ink-4);
-}
-
-div.jse-search-box .jse-search-icon svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-}
-
-div.jse-search-box input.jse-search-input,
-div.jse-search-box input.jse-replace-input {
-  height: 30px !important;
-  padding: 0 10px !important;
-  border: 1px solid transparent !important;
-  border-radius: 9px !important;
-  background: var(--well) !important;
-  font-family: var(--sans) !important;
-  font-size: 13px !important;
-  color: var(--ink) !important;
-  transition:
-    background 160ms,
-    border-color 160ms,
-    box-shadow 160ms;
-}
-
-div.jse-search-box input.jse-search-input::placeholder,
-div.jse-search-box input.jse-replace-input::placeholder {
-  color: var(--ink-4);
-}
-
-div.jse-search-box input.jse-search-input:focus,
-div.jse-search-box input.jse-replace-input:focus {
-  outline: none;
-  border-color: var(--hair-strong) !important;
-  background: #fff !important;
-  box-shadow: 0 0 0 3px rgba(29, 29, 31, 0.06);
-}
-
-div.jse-search-box .jse-search-count {
-  padding: 0 4px;
-  font-size: 11.5px;
-  color: var(--ink-4);
-  font-variant-numeric: tabular-nums;
-}
-
-div.jse-search-box .jse-search-next,
-div.jse-search-box .jse-search-previous,
-div.jse-search-box .jse-search-clear {
-  width: 26px;
-  height: 26px;
-  padding: 0 !important;
-  display: grid !important;
-  place-items: center;
-  line-height: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ink-3) !important;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-div.jse-search-box .jse-search-next:hover:not(:disabled),
-div.jse-search-box .jse-search-previous:hover:not(:disabled),
-div.jse-search-box .jse-search-clear:hover {
-  background: rgba(29, 29, 31, 0.06);
-  color: var(--ink) !important;
-}
-
-div.jse-search-box .jse-search-next:disabled,
-div.jse-search-box .jse-search-previous:disabled {
-  color: var(--ink-4) !important;
-  opacity: 0.55;
-}
-
-div.jse-search-box .jse-search-next svg,
-div.jse-search-box .jse-search-previous svg {
-  width: 12px;
-  height: 12px;
-}
-
-div.jse-search-box .jse-search-clear svg {
-  width: 11px;
-  height: 11px;
-}
-
-div.jse-search-box .jse-replace-section {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-top: 4px;
-  padding-left: 24px !important;
-}
-
-div.jse-search-box .jse-replace-section > button {
-  height: 30px;
-  padding: 0 10px !important;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  font-family: var(--sans);
-  font-size: 12.5px !important;
-  color: var(--ink-3) !important;
-  white-space: nowrap;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-div.jse-search-box .jse-replace-section > button:hover:not(:disabled) {
-  background: rgba(29, 29, 31, 0.06);
-  color: var(--ink) !important;
-}
-
-/* 弹层：右键菜单、下拉、模态框。注意 `.jse-contextmenu` 也是编辑器工具条
-   上一个按钮的类名，菜单容器必须带上 role=menu 才不会误伤那个按钮。 */
-div.jse-contextmenu[role='menu'] {
-  border-radius: 14px;
-  overflow: visible;
-  padding: 6px;
-  min-width: 306px;
-  background: #fff;
-  font-size: 13px !important;
-  box-shadow: var(--shadow-pop);
-}
-
-body .jse-contextmenu .jse-row {
-  align-items: stretch;
-  gap: 2px;
-}
-
-body .jse-contextmenu .jse-row > button,
-body .jse-contextmenu .jse-row > .jse-dropdown-button {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-body .jse-contextmenu .jse-separator {
-  height: 1px;
-  margin: 6px 8px !important;
-  background: var(--hair) !important;
-}
-
-.jse-contextmenu button.jse-context-menu-button,
-body .jse-contextmenu .jse-dropdown-button > button.jse-context-menu-button,
-body .jse-contextmenu .jse-dropdown-items button,
-body .jse-contextmenu .jse-dropdown-button .jse-open-dropdown {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 9px;
-  height: 34px;
-  min-width: 0;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-body .jse-contextmenu .jse-context-menu-button > svg,
-body .jse-contextmenu .jse-dropdown-items button > svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  opacity: 0.72;
-}
-
-body .jse-contextmenu .jse-dropdown-button {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-}
-
-body .jse-contextmenu .jse-dropdown-button .jse-open-dropdown {
-  width: 26px;
-  min-width: 26px;
-  padding: 0;
-  justify-content: center;
-  gap: 0;
-  margin-left: auto;
-  opacity: 0.7;
-}
-
-body .jse-contextmenu .jse-open-dropdown svg {
-  width: 10px;
-  height: 12px;
-}
-
-.jse-contextmenu button.jse-context-menu-button:hover:not(:disabled),
-body .jse-contextmenu .jse-dropdown-items button:hover:not(:disabled),
-body .jse-contextmenu .jse-dropdown-button .jse-open-dropdown:hover:not(:disabled) {
-  background: var(--jse-context-menu-background-highlight, #f0f1f3) !important;
-  color: var(--ink);
-  outline: none;
-}
-
-/* 菜单打开时库会把焦点放到第一项；鼠标用户不该看到这一项像被 hover 一样。
-   只有真的用键盘在菜单里移动时，才显示焦点反馈。 */
-.jse-contextmenu button.jse-context-menu-button:focus,
-body .jse-contextmenu .jse-dropdown-items button:focus,
-body .jse-contextmenu .jse-dropdown-button .jse-open-dropdown:focus {
-  background: transparent !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-.jse-contextmenu.is-keyboard button.jse-context-menu-button:focus,
-body .jse-contextmenu.is-keyboard .jse-dropdown-items button:focus,
-body .jse-contextmenu.is-keyboard .jse-dropdown-button .jse-open-dropdown:focus {
-  background: rgba(29, 29, 31, 0.06) !important;
-  box-shadow: inset 0 0 0 1.5px rgba(29, 29, 31, 0.35) !important;
-}
-
-.jse-contextmenu button:disabled {
-  color: var(--ink-4) !important;
-  opacity: 1;
-}
-
-.jse-contextmenu button:disabled svg {
-  opacity: 0.55;
-}
-
-body .jse-contextmenu .jse-row .jse-label {
-  padding: 4px 10px 5px;
-  font-family: var(--sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--ink-4);
-  line-height: 1.35;
-}
-
-body .jse-contextmenu .jse-column {
-  gap: 2px;
-}
-
-body .jse-contextmenu .jse-column:not(:last-child) {
-  padding-right: 4px;
-  border-right: 1px solid var(--hair);
-}
-
-body .jse-contextmenu .jse-column:last-child {
-  padding-left: 4px;
-}
-
-.jse-dropdown-items,
-.jse-navigation-bar-dropdown {
-  border-radius: 12px !important;
-  box-shadow: var(--shadow-pop) !important;
-  background: #fff !important;
-  color: var(--ink) !important;
-  padding: 6px;
-  width: auto !important;
-  min-width: 188px;
-  overflow: hidden;
-}
-
-.jse-dropdown-items {
-  top: calc(100% + 4px) !important;
-  left: 0 !important;
-}
-
-body .jse-contextmenu .jse-dropdown-items ul,
-body .jse-contextmenu .jse-dropdown-items li {
-  margin: 0;
-  padding: 0;
-}
-
-.jse-contextmenu .jse-tip {
-  border-radius: 10px !important;
-  margin-top: 4px;
-}
-
-dialog.jse-modal {
-  border-radius: 22px !important;
-  box-shadow: var(--shadow-pop) !important;
-  overflow: hidden !important;
-  max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 40px);
-}
-
-/* `.jse-header` 同时也是树节点行的类名，模态框的头部样式必须直接指向弹窗头部。
-   Edit object / Repair 这两个弹窗会把头部包一层 `.jse-modal-wrapper`。 */
-dialog.jse-modal .jse-modal-inner > .jse-header,
-dialog.jse-modal .jse-modal-inner > [class*='-modal-inner'] > .jse-header,
-dialog.jse-modal .jse-modal-inner > .jse-modal-wrapper > .jse-header {
-  background: transparent !important;
-  color: var(--ink) !important;
-  border-bottom: 1px solid var(--hair);
-  padding: 12px 12px 10px 22px !important;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-dialog.jse-modal .jse-modal-inner > .jse-header > button,
-dialog.jse-modal .jse-modal-inner > [class*='-modal-inner'] > .jse-header > button,
-dialog.jse-modal .jse-modal-inner > .jse-modal-wrapper > .jse-header > button {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  color: var(--ink-3) !important;
-  border-radius: 50% !important;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-
-dialog.jse-modal .jse-modal-inner > .jse-header > button:hover,
-dialog.jse-modal .jse-modal-inner > [class*='-modal-inner'] > .jse-header > button:hover,
-dialog.jse-modal .jse-modal-inner > .jse-modal-wrapper > .jse-header > button:hover {
-  background: rgba(29, 29, 31, 0.06);
-  color: var(--ink) !important;
-}
-
-dialog.jse-modal .jse-modal-contents {
-  padding: 0 22px 20px !important;
-}
-
-/* 排序弹窗用 200px 的占位撑高度，两个字段的弹窗会因此空出一大片。 */
-dialog.jse-modal .jse-modal-contents > .jse-space {
-  display: none !important;
-}
-
-dialog.jse-modal .jse-modal-contents > table {
-  margin-top: 10px;
-}
-
-dialog.jse-modal .jse-modal-contents .jse-label-inner {
-  margin-top: 16px !important;
-  margin-bottom: 6px !important;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--ink-2);
-}
-
-/* 「Wizard」「Original」这类可折叠标题在库里是 14px/700 的按钮，
-   和同一列的字段标签不一致；压回 12.5px/600，只保留三角作为层级提示。
-   库里这两项带 !important，这里必须同样加重才能盖住。 */
-dialog.jse-modal .jse-label-inner > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-family: var(--sans);
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-  line-height: 1.45;
-  letter-spacing: 0.01em;
-  color: var(--ink-2);
-}
-
-dialog.jse-modal .jse-label-inner > button svg {
-  width: 8px;
-  height: 12px;
-  opacity: 0.55;
-}
-
-dialog.jse-modal .jse-primary,
-dialog.jse-modal button.jse-primary {
-  min-height: 38px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-ctl) !important;
-  padding: 0 22px !important;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-dialog.jse-modal .jse-actions {
-  padding-top: 14px !important;
-}
-
-dialog.jse-modal p {
-  line-height: 1.6;
-}
-
-dialog.jse-modal textarea,
-dialog.jse-modal input[type='text'] {
-  border-radius: 12px !important;
-  border: 1px solid var(--hair-strong) !important;
-  padding: 10px 12px !important;
-  background: #fff !important;
-}
-
-/* svelte-select 内部也有一个透明输入框，不能被上面的输入框样式盖住选中值。 */
-dialog.jse-modal .svelte-select input {
-  height: auto !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-dialog.jse-modal .svelte-select .selected-item {
-  color: var(--ink) !important;
-}
-
-dialog.jse-modal input.jse-path {
-  height: 40px;
-  border-color: transparent !important;
-  border-radius: 10px !important;
-  background: var(--well) !important;
-  box-shadow: inset 0 0 0 1px var(--hair);
-  padding: 0 12px !important;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--ink-2);
-  transition:
-    border-color 160ms,
-    box-shadow 160ms;
-}
-
-dialog.jse-modal input.jse-path:focus {
-  border-color: var(--hair-strong) !important;
-  box-shadow: 0 0 0 3px rgba(29, 29, 31, 0.06);
-}
-
-/* The nested editor gets its own framed well so toolbar and content read as one field. */
-dialog.jse-modal .jse-modal-inline-editor {
-  border: 1px solid var(--hair-strong);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #fff;
-}
-
-dialog.jse-modal .jse-modal-inline-editor .jse-menu {
-  padding: 5px 8px;
-  gap: 2px;
-  background: transparent !important;
-  border-bottom: 1px solid var(--hair);
-}
-
-dialog.jse-modal .jse-modal-inline-editor .jse-menu .jse-button {
-  border-radius: 8px !important;
-  color: var(--ink-2) !important;
-}
-
-dialog.jse-modal .jse-modal-inline-editor .jse-menu .jse-button:hover:not(:disabled),
-dialog.jse-modal .jse-modal-inline-editor .jse-menu .jse-button:focus-visible {
-  background: rgba(29, 29, 31, 0.06) !important;
-  color: var(--ink) !important;
-}
-
-dialog.jse-modal .jse-modal-inline-editor .jse-menu .jse-button:disabled {
-  color: var(--ink-4) !important;
-  opacity: 0.55;
-}
-
-dialog.jse-modal .jse-modal-inline-editor .jse-menu .jse-separator {
-  background: var(--hair-strong) !important;
-  margin: 8px 6px !important;
-  width: 1px !important;
-}
-
-dialog.jse-modal::backdrop {
-  backdrop-filter: blur(3px);
-}
-
-/* 树视图里的 “2 items” 标签 */
-.json-panel-editor .jse-tag,
-dialog.jse-modal .jse-tag {
-  width: auto !important;
-  color: var(--ink-2) !important;
-  border-radius: 6px !important;
-  padding: 0 6px !important;
-  white-space: nowrap;
-  line-height: 18px;
-}
-
-/* 时间戳：库在数值里留了一个尾随空格，而时钟图标是数值外的兄弟节点，
-   这段空格会把 hover 胶囊的右内边距撑成一个字符宽。收起空格，左右各留 5px。 */
-body .json-panel-editor .jse-value-outer:has(> .jse-timestamp) > .jse-value {
-  white-space: normal;
-}
-
-/* 时钟图标默认走 flex 的 stretch，会贴在 22px 行高的顶部；把它放到行中。 */
-body .json-panel-editor .jse-timestamp {
-  align-items: center;
-  justify-content: center;
-  margin-left: 4px;
-}
-
-/* 差异标记 */
-.json-panel-editor .diff-changed {
-  background: rgba(212, 165, 20, 0.16) !important;
-  box-shadow: inset 2px 0 0 #d4a514;
-}
-
-.json-panel-editor .diff-removed {
-  background: rgba(200, 69, 58, 0.1) !important;
-  box-shadow: inset 2px 0 0 var(--err);
-}
-
-.json-panel-editor .diff-removed .jse-key,
-.json-panel-editor .diff-removed .jse-value {
-  text-decoration: line-through;
-  text-decoration-color: rgba(200, 69, 58, 0.6);
-}
-
-.json-panel-editor .diff-added {
-  background: rgba(47, 138, 87, 0.12) !important;
-  box-shadow: inset 2px 0 0 var(--ok);
-}
-
-/* 中间操作栏 */
+/* Center Action Rail */
 .rail {
   align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
-  padding: 18px 0;
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--shadow-card);
+  gap: 20px;
+  padding: 20px 10px;
 }
 
 .rail-group {
@@ -1904,71 +680,10 @@ body .json-panel-editor .jse-timestamp {
 }
 
 .rail-label {
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--ink-3);
-}
-
-.rail-pair {
-  display: flex;
-  padding: 3px;
-  border-radius: var(--radius-ctl);
-  background: rgba(29, 29, 31, 0.06);
-}
-
-.rail-btn {
-  width: 32px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-ctl);
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition:
-    background 160ms,
-    box-shadow 160ms,
-    transform 120ms;
-}
-
-.rail-btn:hover {
-  background: var(--card-raised);
-  box-shadow: var(--shadow-thumb);
-  color: var(--ink);
-}
-
-.rail-btn:active {
-  transform: scale(0.9);
-}
-
-.rail-compare {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-ctl);
-  background: var(--card-raised);
-  box-shadow: var(--shadow-thumb);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background 220ms,
-    color 220ms,
-    transform 120ms;
-}
-
-.rail-compare:active {
-  transform: scale(0.95);
-}
-
-.rail-compare[aria-pressed='true'] {
-  background: var(--primary);
-  color: #fff;
 }
 
 .rail-count {
@@ -1995,101 +710,15 @@ body .json-panel-editor .jse-timestamp {
   }
 }
 
-/* 提示 */
-.toast-layer {
-  position: absolute;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  pointer-events: none;
-  z-index: 20;
-}
-
-.toast {
-  padding: 10px 18px;
-  border-radius: var(--radius-ctl);
-  background: rgba(29, 29, 31, 0.92);
-  color: #fff;
-  font-size: 13.5px;
-  white-space: nowrap;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
-  animation: toast-in 280ms var(--ease-out);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
-  }
-}
-
-/* ---------- 域名替换 ---------- */
-
-.dr {
-  max-width: 1120px;
-  margin: 8px auto 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 20px;
-  align-items: start;
-}
-
-.dr-main,
-.dr-side {
-  display: grid;
-  gap: 20px;
-}
-
-.result-list {
-  margin-top: 0;
-  border-top: 1px solid var(--hair);
-}
-
-.result-item {
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--hair);
-}
-
-.result-item:last-child {
-  border-bottom: 0;
-}
-
-.result-source {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--ink-3);
-  word-break: break-all;
-}
-
-.result-row {
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.result-output {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--ink);
-  word-break: break-all;
-}
-
-.result-error {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--err);
-}
-
-/* ---------- JSON 对比 ---------- */
+/* ==========================================================================
+   JSON Diff Workspace
+   ========================================================================== */
 
 .dd {
   position: relative;
   height: 100%;
   display: grid;
-  grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  grid-template-rows: minmax(0, 0.85fr) minmax(0, 1.45fr);
   gap: 16px;
 }
 
@@ -2101,6 +730,7 @@ body .json-panel-editor .jse-timestamp {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 
 .dd-inputs-bar {
@@ -2109,26 +739,6 @@ body .json-panel-editor .jse-timestamp {
   align-items: center;
   gap: 10px;
   padding: 12px 14px 12px 22px;
-}
-
-.dd-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.dd-subtle {
-  font-size: 13px;
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dd-flex {
-  flex: 1;
 }
 
 .dd-inputs-grid {
@@ -2148,9 +758,6 @@ body .json-panel-editor .jse-timestamp {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  background: var(--card-raised);
-  box-shadow: inset 0 0 0 1px var(--hair);
   overflow: hidden;
 }
 
@@ -2159,20 +766,9 @@ body .json-panel-editor .jse-timestamp {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 6px 0 14px;
+  height: 44px;
+  padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--hair);
-}
-
-.dd-input-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.dd-input-head .icon-btn {
-  width: 28px;
-  height: 28px;
 }
 
 .dd-input-body {
@@ -2185,6 +781,7 @@ body .json-panel-editor .jse-timestamp {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .dd-toolbar {
@@ -2192,7 +789,7 @@ body .json-panel-editor .jse-timestamp {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 18px;
+  gap: 10px 16px;
   padding: 12px 14px 12px 22px;
   border-bottom: 1px solid var(--hair);
 }
@@ -2201,11 +798,11 @@ body .json-panel-editor .jse-timestamp {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 120px;
+  min-width: 112px;
 }
 
 .dd-total {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2224,27 +821,43 @@ body .json-panel-editor .jse-timestamp {
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-ctl);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .count-changed,
 .badge-changed {
-  color: #7a5a06;
-  background: rgba(212, 165, 20, 0.18);
+  color: #9a6700;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.dark .count-changed,
+.dark .badge-changed {
+  color: #ffd60a;
+  background: rgba(255, 214, 10, 0.18);
 }
 
 .count-added,
 .badge-added {
   color: var(--ok);
-  background: rgba(47, 138, 87, 0.12);
+  background: rgba(31, 138, 76, 0.13);
+}
+
+.dark .count-added,
+.dark .badge-added {
+  background: rgba(48, 209, 88, 0.18);
 }
 
 .count-removed,
 .badge-removed {
   color: var(--err);
-  background: rgba(200, 69, 58, 0.11);
+  background: rgba(217, 56, 44, 0.12);
+}
+
+.dark .count-removed,
+.dark .badge-removed {
+  background: rgba(255, 69, 58, 0.18);
 }
 
 .dd-options {
@@ -2255,44 +868,6 @@ body .json-panel-editor .jse-timestamp {
   gap: 10px 14px;
 }
 
-.dd-option-label {
-  font-size: 13px;
-  color: var(--ink-3);
-  margin-right: -6px;
-}
-
-.dd-key-input {
-  width: 170px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--hair-strong);
-  border-radius: var(--radius-ctl);
-  background: var(--card-raised);
-  font-family: var(--mono);
-  font-size: 12.5px;
-}
-
-.dd-key-input::placeholder {
-  color: var(--ink-3);
-}
-
-.dd-key-input:focus {
-  outline: none;
-  border-color: rgba(29, 29, 31, 0.35);
-  box-shadow: 0 0 0 4px rgba(29, 29, 31, 0.06);
-}
-
-.dd-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--ink-2);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-/* 两个勾选项作为一个整体换行，避免窄屏只剩一个选项孤零零落到第二行。 */
 .dd-checks {
   display: flex;
   align-items: center;
@@ -2300,59 +875,19 @@ body .json-panel-editor .jse-timestamp {
   flex: none;
 }
 
-.dd-check input {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  border-radius: 5px;
-  border: 1.5px solid var(--ink-4);
-  background: var(--card-raised);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition:
-    background 160ms,
-    border-color 160ms;
-}
-
-.dd-check input::after {
-  content: '';
-  width: 8px;
-  height: 4px;
-  border-left: 1.8px solid #fff;
-  border-bottom: 1.8px solid #fff;
-  transform: translateY(-1px) rotate(-45deg) scale(0);
-  transition: transform 180ms var(--ease-out);
-}
-
-.dd-check input:checked {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.dd-check input:checked::after {
-  transform: translateY(-1px) rotate(-45deg) scale(1);
-}
-
 .dd-nav {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
 }
 
 .dd-nav-pos {
-  min-width: 52px;
+  min-width: 48px;
   text-align: right;
-  margin-right: 4px;
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-}
-
-.icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 
 .dd-result-body {
@@ -2368,7 +903,7 @@ body .json-panel-editor .jse-timestamp {
   grid-template-columns: minmax(0, 1fr) 320px;
 }
 
-/* 对齐的差异视图 */
+/* Side-by-side aligned diff view */
 .dv {
   overflow: auto;
   font-family: var(--mono);
@@ -2383,12 +918,13 @@ body .json-panel-editor .jse-timestamp {
   z-index: 2;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: rgba(246, 246, 248, 0.94);
-  backdrop-filter: blur(6px);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-bottom: 1px solid var(--hair);
   font-family: var(--sans);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
@@ -2414,12 +950,12 @@ body .json-panel-editor .jse-timestamp {
 
 .dv-row.is-toggle:hover,
 .dv-row[data-entry]:hover {
-  background: rgba(29, 29, 31, 0.03);
+  background: var(--hover-tint);
 }
 
 .dv-row.is-active {
-  box-shadow: inset 3px 0 0 var(--primary);
-  background: rgba(29, 29, 31, 0.045);
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--select-tint-soft);
 }
 
 .dv-row[data-entry] {
@@ -2470,12 +1006,21 @@ body .json-panel-editor .jse-timestamp {
   background: repeating-linear-gradient(
     -45deg,
     transparent 0 6px,
-    rgba(29, 29, 31, 0.035) 6px 7px
+    rgba(15, 23, 42, 0.035) 6px 7px
+  );
+}
+
+.dark .dv-cell.is-void {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    rgba(255, 255, 255, 0.04) 6px 7px
   );
 }
 
 .dv-label {
-  color: #2b2b30;
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .dv-label-index {
@@ -2486,13 +1031,13 @@ body .json-panel-editor .jse-timestamp {
   margin-right: 8px;
   padding: 1px 7px;
   border-radius: 6px;
-  background: rgba(29, 29, 31, 0.05);
+  background: var(--well);
   color: var(--ink-2);
   font-size: 12px;
 }
 
 .dv-colon {
-  color: rgba(29, 29, 31, 0.35);
+  color: var(--ink-4);
   margin: 0 6px 0 2px;
 }
 
@@ -2500,28 +1045,44 @@ body .json-panel-editor .jse-timestamp {
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 6px;
-  background: rgba(29, 29, 31, 0.06);
+  background: var(--well);
   font-family: var(--sans);
   font-size: 12px;
   color: var(--ink-2);
 }
 
 .dv-cell.tone-changed {
-  background: rgba(212, 165, 20, 0.13);
+  background: rgba(245, 158, 11, 0.13);
+}
+
+.dark .dv-cell.tone-changed {
+  background: rgba(255, 214, 10, 0.12);
 }
 
 .dv-cell.tone-changed .dv-text {
-  background: rgba(212, 165, 20, 0.28);
-  border-radius: 4px;
-  padding: 1px 3px;
+  background: rgba(245, 158, 11, 0.25);
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+
+.dark .dv-cell.tone-changed .dv-text {
+  background: rgba(255, 214, 10, 0.24);
 }
 
 .dv-side:has(.tone-changed) .dv-mark {
-  color: #9a7206;
+  color: #b45309;
+}
+
+.dark .dv-side:has(.tone-changed) .dv-mark {
+  color: #ffd60a;
 }
 
 .dv-cell.tone-added {
-  background: rgba(47, 138, 87, 0.11);
+  background: rgba(31, 138, 76, 0.11);
+}
+
+.dark .dv-cell.tone-added {
+  background: rgba(48, 209, 88, 0.12);
 }
 
 .dv-side:has(.tone-added) .dv-mark {
@@ -2529,29 +1090,32 @@ body .json-panel-editor .jse-timestamp {
 }
 
 .dv-cell.tone-removed {
-  background: rgba(200, 69, 58, 0.09);
+  background: rgba(217, 56, 44, 0.09);
+}
+
+.dark .dv-cell.tone-removed {
+  background: rgba(255, 69, 58, 0.12);
 }
 
 .dv-cell.tone-removed .dv-text,
 .dv-cell.tone-removed .dv-label {
   text-decoration: line-through;
-  text-decoration-color: rgba(200, 69, 58, 0.55);
+  text-decoration-color: rgba(217, 56, 44, 0.55);
+}
+
+.dark .dv-cell.tone-removed .dv-text,
+.dark .dv-cell.tone-removed .dv-label {
+  text-decoration-color: rgba(255, 69, 58, 0.65);
 }
 
 .dv-side:has(.tone-removed) .dv-mark {
   color: var(--err);
 }
 
-.dv-side:has(.tone-changed),
-.dv-side:has(.tone-added),
-.dv-side:has(.tone-removed) {
-  background: inherit;
-}
-
 .dv-fold {
   display: block;
   width: calc(100% - 12px);
-  height: 22px;
+  height: 24px;
   margin: 2px 6px;
   padding-right: 8px;
   border: 0;
@@ -2568,17 +1132,21 @@ body .json-panel-editor .jse-timestamp {
 }
 
 .dv-fold:hover {
-  background: rgba(29, 29, 31, 0.05);
+  background: var(--hover-tint);
   color: var(--ink);
 }
 
-/* 差异清单 */
+/* Diff Entry List Sidebar */
 .dd-list {
   min-height: 0;
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--hair);
-  background: rgba(29, 29, 31, 0.015);
+  background: rgba(15, 23, 42, 0.018);
+}
+
+.dark .dd-list {
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .dd-list-head {
@@ -2589,7 +1157,7 @@ body .json-panel-editor .jse-timestamp {
   padding: 9px 16px;
   border-bottom: 1px solid var(--hair);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
@@ -2600,9 +1168,10 @@ body .json-panel-editor .jse-timestamp {
   display: inline-grid;
   place-items: center;
   border-radius: var(--radius-ctl);
-  background: var(--primary);
-  color: #fff;
-  font-size: 12px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2611,7 +1180,7 @@ body .json-panel-editor .jse-timestamp {
   min-height: 0;
   overflow: auto;
   margin: 0;
-  padding: 6px;
+  padding: 8px;
   list-style: none;
 }
 
@@ -2624,17 +1193,19 @@ body .json-panel-editor .jse-timestamp {
     'values values values';
   align-items: center;
   gap: 4px 8px;
-  padding: 9px 10px;
+  padding: 9px 11px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: transparent;
   text-align: left;
   cursor: pointer;
-  transition: background 160ms;
+  transition:
+    background 160ms,
+    box-shadow 160ms;
 }
 
 .dd-item:hover {
-  background: rgba(29, 29, 31, 0.045);
+  background: var(--hover-tint);
 }
 
 .dd-item.is-active {
@@ -2649,8 +1220,8 @@ body .json-panel-editor .jse-timestamp {
   display: inline-flex;
   align-items: center;
   border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .dd-item-path {
@@ -2666,7 +1237,7 @@ body .json-panel-editor .jse-timestamp {
 
 .dd-item-index {
   grid-area: index;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -2685,7 +1256,7 @@ body .json-panel-editor .jse-timestamp {
 
 .dd-item-values del {
   color: var(--err);
-  text-decoration-color: rgba(200, 69, 58, 0.5);
+  text-decoration-color: rgba(217, 56, 44, 0.5);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -2702,7 +1273,7 @@ body .json-panel-editor .jse-timestamp {
   flex: none;
 }
 
-/* 空态与一致态 */
+/* Empty & Identical States */
 .dd-empty,
 .dd-same {
   position: absolute;
@@ -2716,27 +1287,6 @@ body .json-panel-editor .jse-timestamp {
   padding: 24px;
 }
 
-.dd-empty-title,
-.dd-same-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.dd-empty-sub,
-.dd-same-sub {
-  margin: 0;
-  max-width: 520px;
-  font-size: 14px;
-  color: var(--ink-3);
-}
-
-.dd-empty-sub {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--err);
-}
-
 .dd-same-mark {
   width: 64px;
   height: 64px;
@@ -2744,9 +1294,11 @@ body .json-panel-editor .jse-timestamp {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 12px 28px -12px rgba(20, 20, 24, 0.55);
+  background: linear-gradient(135deg, #34c759, #1f8a4c);
+  color: #ffffff;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.45) inset,
+    0 16px 34px -10px rgba(31, 138, 76, 0.55);
   animation: same-in 520ms var(--ease-out) both;
 }
 
@@ -2769,6 +1321,25 @@ body .json-panel-editor .jse-timestamp {
   }
 }
 
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+
+@media (max-width: 1279px) {
+  .doc-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .doc-title {
+    flex: 1 1 100%;
+  }
+
+  .doc-tools {
+    margin-left: auto;
+  }
+}
+
 @media (max-width: 1100px) {
   .dd-split {
     grid-template-columns: minmax(0, 1fr);
@@ -2780,6 +1351,35 @@ body .json-panel-editor .jse-timestamp {
 }
 
 @media (max-width: 900px) {
+  .app-workspace {
+    height: auto;
+    overflow: visible;
+  }
+
+  .topbar {
+    grid-template-columns: 1fr auto;
+    height: auto;
+    padding: 14px 16px;
+  }
+
+  .stage {
+    padding: 0 16px 24px;
+  }
+
+  .json-tool {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doc-card {
+    height: 70vh;
+  }
+
+  .rail {
+    flex-direction: row;
+    justify-content: center;
+    padding: 14px 16px;
+  }
+
   .dd {
     grid-template-rows: auto auto;
   }
@@ -2797,64 +1397,8 @@ body .json-panel-editor .jse-timestamp {
   }
 }
 
-/* ---------- 窄屏 ---------- */
-
-/* 双栏编辑器在 1280 以下的屏幕放不下「名称 + 状态 + 视图 + 文件操作」一行，
-   让工具行落到第二行，避免文档名被压成两三个字。 */
-@media (max-width: 1279px) {
-  .doc-head {
-    flex-wrap: wrap;
-    row-gap: 8px;
-    padding-bottom: 12px;
-  }
-
-  .doc-title {
-    flex: 1 1 100%;
-  }
-
-  .doc-tools {
-    margin-left: auto;
-  }
-}
-
-@media (max-width: 900px) {
-  .app-workspace {
-    height: auto;
-    overflow: visible;
-  }
-
-  .topbar {
-    grid-template-columns: 1fr auto;
-  }
-
-  .topbar-note {
-    display: none;
-  }
-
-  .json-tool {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .doc-card {
-    height: 70vh;
-  }
-
-  .rail {
-    flex-direction: row;
-    justify-content: center;
-    padding: 12px 16px;
-  }
-
-  .dr {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  .ambient-orb {
     animation: none !important;
-    transition: none !important;
   }
 }
