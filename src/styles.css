@@ -246,16 +246,12 @@
 }
 
 .pd-brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--pd-radius-sm);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--pd-color-accent);
-  color: var(--pd-color-accent-ink);
-  font-size: 13px;
-  font-weight: 700;
+  display: block;
+  flex-shrink: 0;
+  border: 1px solid var(--pd-color-border);
 }
 
 .pd-brand-name {

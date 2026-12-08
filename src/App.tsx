@@ -54,9 +54,14 @@ export default function App() {
       <div className={`pd-app pd-app-${active.layout}`}>
         <header className="pd-topbar">
           <a className="pd-brand" href="#/" aria-label="Plasticine Tools">
-            <span className="pd-brand-mark" aria-hidden="true">
-              P
-            </span>
+            <img
+              src={`${import.meta.env.BASE_URL}favicon.svg`}
+              alt=""
+              aria-hidden="true"
+              className="pd-brand-mark"
+              width={28}
+              height={28}
+            />
             <span className="pd-brand-name">Plasticine</span>
           </a>
 
