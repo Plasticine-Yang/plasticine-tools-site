@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   Menu,
   MenuContent,
@@ -41,6 +42,8 @@ import {
   wrapAtPath,
 } from './jsonUtils'
 import type { JsonArray, JsonObject, JsonType, JsonValue, PathSegment } from './jsonUtils'
+import { searchJsonTree, splitHighlightSegments } from './treeSearch'
+import type { SearchScope, TreeSearchOptions } from './treeSearch'
 
 type Props = {
   value: JsonValue
@@ -111,42 +114,25 @@ function collectAllContainerKeys(
   return out
 }
 
-function findMatchingPaths(
-  value: JsonValue,
-  query: string,
-  path: PathSegment[] = [],
-  matches = new Set<string>(),
-  ancestors = new Set<string>(),
-): { matches: Set<string>; ancestors: Set<string> } {
-  const q = query.toLowerCase()
-  const key = pathToKey(path)
-  const lastSeg = path.length > 0 ? String(path[path.length - 1]) : ''
-  let hit = lastSeg.toLowerCase().includes(q)
+const SCOPE_META: Record<SearchScope, { label: string; title: string; next: SearchScope }> = {
+  all: { label: '键+值', title: '搜索范围：键名和值（点击切到仅键名）', next: 'key' },
+  key: { label: '仅键', title: '搜索范围：仅键名（点击切到仅值）', next: 'value' },
+  value: { label: '仅值', title: '搜索范围：仅值（点击切到键名和值）', next: 'all' },
+}
 
-  if (value === null) {
-    if ('null'.includes(q)) hit = true
-  } else if (typeof value !== 'object') {
-    if (String(value).toLowerCase().includes(q)) hit = true
-  }
-
-  let childHit = false
-  if (Array.isArray(value)) {
-    value.forEach((item, index) => {
-      const before = matches.size
-      findMatchingPaths(item, query, [...path, index], matches, ancestors)
-      if (matches.size > before) childHit = true
-    })
-  } else if (value !== null && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) {
-      const before = matches.size
-      findMatchingPaths(v, query, [...path, k], matches, ancestors)
-      if (matches.size > before) childHit = true
-    }
-  }
-
-  if (hit) matches.add(key)
-  if (childHit) ancestors.add(key)
-  return { matches, ancestors }
+function renderHighlighted(text: string, matcher: RegExp | null, isActive: boolean): ReactNode {
+  if (!matcher) return text
+  const segments = splitHighlightSegments(text, matcher)
+  if (segments.length === 1 && !segments[0].hit) return text
+  return segments.map((seg, idx) =>
+    seg.hit ? (
+      <mark key={idx} className={`pd-search-mark${isActive ? ' is-current' : ''}`}>
+        {seg.text}
+      </mark>
+    ) : (
+      seg.text
+    ),
+  )
 }
 
 function summarizeContainer(value: JsonObject | JsonArray): string {
@@ -199,12 +185,26 @@ function GlassMiniPicker<T extends string>({
 export default function JsonTreeEditor({ value, onChange }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [search, setSearch] = useState('')
+  const [searchOpts, setSearchOpts] = useState<TreeSearchOptions>({
+    caseSensitive: false,
+    wholeWord: false,
+    regex: false,
+    scope: 'all',
+  })
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0)
+  const [scrollSignal, setScrollSignal] = useState<{ nonce: number; block: 'center' | 'nearest' }>({
+    nonce: 0,
+    block: 'nearest',
+  })
   const [editing, setEditing] = useState<EditingState>(null)
   const [selectedPath, setSelectedPath] = useState<PathSegment[]>([])
   const [nodeMenu, setNodeMenu] = useState<NodeMenuState | null>(null)
+  const treeScrollRef = useRef<HTMLDivElement>(null)
   const lastClosedRef = useRef<{ pKey: string; source: 'button' | 'context'; at: number } | null>(null)
   const menuNonceRef = useRef(0)
   const { copy } = useCopy()
+
+  const deferredSearch = useDeferredValue(search)
 
   const openNodeMenu = (
     next: Omit<NodeMenuState, 'nonce'>,
@@ -214,11 +214,80 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     setNodeMenu({ ...next, nonce: menuNonceRef.current })
   }
 
-  const searchMatches = useMemo(() => {
-    const q = search.trim()
-    if (!q) return null
-    return findMatchingPaths(value, q)
-  }, [value, search])
+  const searchResult = useMemo(
+    () => searchJsonTree(value, deferredSearch, searchOpts),
+    [value, deferredSearch, searchOpts],
+  )
+
+  const matchOrder = searchResult?.ok ? searchResult.order : []
+  const safeMatchIdx =
+    matchOrder.length > 0 ? ((activeMatchIdx % matchOrder.length) + matchOrder.length) % matchOrder.length : -1
+  const activeMatch = safeMatchIdx >= 0 ? matchOrder[safeMatchIdx] : null
+
+  const revealAncestors = useCallback((path: PathSegment[]) => {
+    if (path.length === 0) return
+    setCollapsed((prev) => {
+      if (prev.size === 0) return prev
+      let changed = false
+      const next = new Set(prev)
+      for (let i = 0; i < path.length; i++) {
+        const ancestorKey = pathToKey(path.slice(0, i))
+        if (next.delete(ancestorKey)) changed = true
+      }
+      return changed ? next : prev
+    })
+  }, [])
+
+  // Reset active match to first hit when query or search options change
+  useEffect(() => {
+    setActiveMatchIdx(0)
+    if (deferredSearch) {
+      setScrollSignal((prev) => ({ nonce: prev.nonce + 1, block: 'nearest' }))
+    }
+  }, [deferredSearch, searchOpts])
+
+  // Scroll the active match into view whenever navigation or query changes
+  useEffect(() => {
+    if (!activeMatch || scrollSignal.nonce === 0) return
+    const targetKey = activeMatch.pathKey
+    const block = scrollSignal.block
+    const frame = requestAnimationFrame(() => {
+      const container = treeScrollRef.current
+      if (!container) return
+      const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(targetKey)
+        : targetKey.replace(/["\\]/g, '\\$&')
+      const row = container.querySelector<HTMLElement>(`[data-path-key="${escaped}"]`)
+      if (!row) return
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      row.scrollIntoView({ block, behavior: reduced ? 'auto' : 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [activeMatch?.pathKey, scrollSignal.nonce, scrollSignal.block])
+
+  const stepMatch = useCallback(
+    (delta: 1 | -1) => {
+      if (matchOrder.length === 0) return
+      const base = safeMatchIdx === -1 ? (delta > 0 ? -1 : 0) : safeMatchIdx
+      const nextIdx = (base + delta + matchOrder.length) % matchOrder.length
+      const nextItem = matchOrder[nextIdx]
+      setActiveMatchIdx(nextIdx)
+      revealAncestors(nextItem.path)
+      setSelectedPath(nextItem.path)
+      setScrollSignal((prev) => ({ nonce: prev.nonce + 1, block: 'center' }))
+    },
+    [matchOrder, safeMatchIdx, revealAncestors],
+  )
+
+  const toggleSearchOpt = (key: 'caseSensitive' | 'wholeWord' | 'regex') => {
+    setSearchOpts((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const cycleSearchScope = () => {
+    setSearchOpts((prev) => ({ ...prev, scope: SCOPE_META[prev.scope].next }))
+  }
 
   const expandAll = () => setCollapsed(new Set())
   const collapseAll = () => {
@@ -435,10 +504,14 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     const pKey = pathToKey(path)
     const type = getJsonType(nodeValue)
     const isContainer = type === 'object' || type === 'array'
-    const isCollapsed = searchMatches
-      ? !searchMatches.ancestors.has(pKey) && collapsed.has(pKey)
-      : collapsed.has(pKey)
-    const isMatch = searchMatches?.matches.has(pKey) ?? false
+    const isCollapsed =
+      searchResult?.ok
+        ? !searchResult.ancestors.has(pKey) && collapsed.has(pKey)
+        : collapsed.has(pKey)
+    const matchItem = searchResult?.ok ? searchResult.byKey.get(pKey) : undefined
+    const isMatch = Boolean(matchItem)
+    const isActiveMatch = activeMatch?.pathKey === pKey
+    const activeMatcher = searchResult?.ok ? searchResult.matcher : null
     const parentPath = path.slice(0, -1)
     const isSelected = pathToKey(selectedPath) === pKey
     const isMenuOpen = nodeMenu?.pKey === pKey
@@ -472,7 +545,8 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
           )}
 
         <div
-          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}`}
+          data-path-key={pKey}
+          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isActiveMatch ? ' is-active-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}`}
           style={{ paddingLeft: `${depth * 18 + 8}px` }}
           onClick={() => setSelectedPath(path)}
           onContextMenu={(event) => {
@@ -554,7 +628,9 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
                       startEditKey(parentPath, label, pKey)
                     }}
                   >
-                    {label}
+                    {matchItem?.matchedKey
+                      ? renderHighlighted(label, activeMatcher, isActiveMatch)
+                      : label}
                   </button>
                 )
               ) : (
@@ -648,11 +724,25 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
                 startEditValue(path, nodeValue, pKey)
               }}
             >
-              {type === 'string'
-                ? `"${String(nodeValue)}"`
-                : type === 'null'
-                  ? 'null'
-                  : String(nodeValue)}
+              {type === 'string' ? (
+                <>
+                  &quot;
+                  {matchItem?.matchedValue
+                    ? renderHighlighted(String(nodeValue), activeMatcher, isActiveMatch)
+                    : String(nodeValue)}
+                  &quot;
+                </>
+              ) : type === 'null' ? (
+                matchItem?.matchedValue ? (
+                  renderHighlighted('null', activeMatcher, isActiveMatch)
+                ) : (
+                  'null'
+                )
+              ) : matchItem?.matchedValue ? (
+                renderHighlighted(String(nodeValue), activeMatcher, isActiveMatch)
+              ) : (
+                String(nodeValue)
+              )}
             </button>
           )}
 
@@ -770,22 +860,132 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     )
   }
 
+  const scopeMeta = SCOPE_META[searchOpts.scope]
+
   return (
-    <div className="pd-tree-panel">
+    <div
+      className="pd-tree-panel"
+      onKeyDown={(event) => {
+        if (event.key === 'F3' && matchOrder.length > 0) {
+          event.preventDefault()
+          stepMatch(event.shiftKey ? -1 : 1)
+        } else if (
+          (event.metaKey || event.ctrlKey) &&
+          event.key.toLowerCase() === 'g' &&
+          matchOrder.length > 0
+        ) {
+          event.preventDefault()
+          stepMatch(event.shiftKey ? -1 : 1)
+        }
+      }}
+    >
       <div className="pd-tree-bar">
         <div className="pd-tree-search-group">
           <GlassInput
             size="sm"
             value={search}
             onValueChange={setSearch}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                stepMatch(event.shiftKey ? -1 : 1)
+              } else if (event.key === 'Escape' && search) {
+                event.preventDefault()
+                setSearch('')
+              }
+            }}
             start={<Icon name="search" size={14} />}
-            placeholder="搜索键名或值…"
+            placeholder={searchOpts.regex ? '正则搜索…' : '搜索键名或值…'}
             clearLabel="清空搜索"
             aria-label="搜索树节点"
-            className="w-64 max-w-full"
+            aria-invalid={searchResult && !searchResult.ok ? true : undefined}
+            spellCheck={false}
+            className="w-56 max-w-full"
+            inputClassName={searchOpts.regex ? 'font-mono text-[12.5px]' : ''}
           />
-          {searchMatches && (
-            <span className="pd-tree-search-count pd-tabular">{searchMatches.matches.size} 处</span>
+
+          <div className="pd-search-toggles" role="group" aria-label="搜索选项">
+            <button
+              type="button"
+              className={`pd-search-toggle${searchOpts.caseSensitive ? ' is-on' : ''}`}
+              aria-pressed={searchOpts.caseSensitive}
+              title="区分大小写"
+              aria-label="区分大小写"
+              onClick={() => toggleSearchOpt('caseSensitive')}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              className={`pd-search-toggle is-word${searchOpts.wholeWord ? ' is-on' : ''}`}
+              aria-pressed={searchOpts.wholeWord}
+              title="全字匹配"
+              aria-label="全字匹配"
+              onClick={() => toggleSearchOpt('wholeWord')}
+            >
+              <span>ab</span>
+            </button>
+            <button
+              type="button"
+              className={`pd-search-toggle${searchOpts.regex ? ' is-on' : ''}`}
+              aria-pressed={searchOpts.regex}
+              title="使用正则表达式"
+              aria-label="使用正则表达式"
+              onClick={() => toggleSearchOpt('regex')}
+            >
+              .*
+            </button>
+            <button
+              type="button"
+              className={`pd-search-toggle is-scope${searchOpts.scope !== 'all' ? ' is-on' : ''}`}
+              aria-pressed={searchOpts.scope !== 'all'}
+              title={scopeMeta.title}
+              aria-label={scopeMeta.title}
+              onClick={cycleSearchScope}
+            >
+              {scopeMeta.label}
+            </button>
+          </div>
+
+          {searchResult && !searchResult.ok && (
+            <span
+              className="pd-tree-search-error"
+              role="alert"
+              title={searchResult.error}
+            >
+              正则有误
+            </span>
+          )}
+
+          {searchResult?.ok && (
+            <div className="pd-search-nav">
+              <span className="pd-tree-search-count pd-tabular" aria-live="polite">
+                {matchOrder.length > 0 ? `${safeMatchIdx + 1} / ${matchOrder.length}` : '0 处'}
+              </span>
+              <GlassButtonGroup
+                size="sm"
+                material="clear"
+                disabled={matchOrder.length === 0}
+                aria-label="匹配项导航"
+              >
+                <GlassButtonGroupItem
+                  title="上一项 (Shift+Enter)"
+                  aria-label="上一个匹配项"
+                  disabled={matchOrder.length === 0}
+                  onClick={() => stepMatch(-1)}
+                >
+                  <Icon name="chevronUp" size={14} />
+                </GlassButtonGroupItem>
+                <GlassButtonGroupItem
+                  title="下一项 (Enter)"
+                  aria-label="下一个匹配项"
+                  disabled={matchOrder.length === 0}
+                  onClick={() => stepMatch(1)}
+                >
+                  <Icon name="chevronDown" size={14} />
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
+            </div>
           )}
         </div>
 
@@ -801,7 +1001,7 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
         </GlassButtonGroup>
       </div>
 
-      <div className="pd-tree-scroll" role="tree" aria-label="JSON 树形视图">
+      <div className="pd-tree-scroll" ref={treeScrollRef} role="tree" aria-label="JSON 树形视图">
         {renderNode(value, [], null, 0, 0, 1, false)}
       </div>
 
