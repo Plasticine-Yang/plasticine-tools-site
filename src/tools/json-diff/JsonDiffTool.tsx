@@ -1,6 +1,12 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassTabs,
+} from '@/components/liquid-glass'
+import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
-import { toast } from '../../components/Toast'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import JsonCodeEditor from '../json-editor/JsonCodeEditor'
 import { parseJson } from '../json-editor/jsonUtils'
@@ -219,7 +225,7 @@ export default function JsonDiffTool() {
   const importFromEditor = () => {
     const doc = readStorage(EDITOR_KEY)
     if (!doc.trim()) {
-      toast('JSON 编辑器里还没有内容', 'error')
+      toast('JSON 编辑器里还没有内容')
       return
     }
     setSideText('left', doc)
@@ -289,9 +295,14 @@ export default function JsonDiffTool() {
             <p className="pd-empty-desc pd-mono is-error">{state.message}</p>
           ) : (
             <div className="pd-empty-actions">
-              <button type="button" className="pd-btn is-primary" onClick={loadSample}>
+              <GlassButton
+                size="sm"
+                material="tinted"
+                className="pd-accent-glass-btn"
+                onClick={loadSample}
+              >
                 载入对比示例
-              </button>
+              </GlassButton>
             </div>
           )}
         </div>
@@ -403,145 +414,144 @@ export default function JsonDiffTool() {
   }
 
   return (
-    <div className="pd-workspace dd-workspace">
-      <header className="pd-toolbar">
-        <div className="dd-counts" aria-live="polite">
-          {result && entries.length > 0 ? (
-            <>
-              <span className="dd-total pd-tabular">
-                <strong>{entries.length}</strong> 处差异
-              </span>
-              {result.counts.changed > 0 && (
-                <span className="dd-stat is-changed pd-tabular">修改 {result.counts.changed}</span>
-              )}
-              {result.counts.added > 0 && (
-                <span className="dd-stat is-added pd-tabular">新增 {result.counts.added}</span>
-              )}
-              {result.counts.removed > 0 && (
-                <span className="dd-stat is-removed pd-tabular">删除 {result.counts.removed}</span>
-              )}
-            </>
-          ) : (
-            <span className="dd-total-muted">{result ? '无差异' : '等待输入'}</span>
-          )}
-        </div>
-
-        <span className="pd-spacer" />
-
-        <div className="pd-toolbar-group">
-          <button type="button" className="pd-btn" onClick={importFromEditor}>
-            <Icon name="import" size={14} />
-            <span className="pd-hide-sm">带入编辑器</span>
-          </button>
-          <button type="button" className="pd-btn" onClick={swap}>
-            <Icon name="swap" size={14} />
-            <span className="pd-hide-sm">交换</span>
-          </button>
-          <button
-            type="button"
-            className="pd-btn"
-            aria-expanded={inputsOpen}
-            onClick={() => setInputsOpen(!inputsOpen)}
-          >
-            <Icon name={inputsOpen ? 'chevronUp' : 'chevronDown'} size={14} />
-            <span>{inputsOpen ? '收起输入' : '展开输入'}</span>
-          </button>
-        </div>
-      </header>
-
-      {inputsOpen && (
-        <div className="dd-inputs-grid">
-          {renderInput('left')}
-          {renderInput('right')}
-        </div>
-      )}
-
-      <div className="dd-options-bar">
-        <div className="dd-options-left">
-          <span className="dd-opt-label">数组</span>
-          <div className="pd-segmented" role="group" aria-label="数组比较方式">
-            {ARRAY_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`pd-seg-btn${options.arrayMode === opt.value ? ' is-active' : ''}`}
-                aria-pressed={options.arrayMode === opt.value}
-                onClick={() => setOptions({ ...options, arrayMode: opt.value })}
-              >
-                {opt.label}
-              </button>
-            ))}
+    <div className="pd-workspace-shell">
+      <div className="pd-glass-surface pd-workspace dd-workspace">
+        <header className="pd-toolbar">
+          <div className="dd-counts" aria-live="polite">
+            {result && entries.length > 0 ? (
+              <>
+                <span className="dd-total pd-tabular">
+                  <strong>{entries.length}</strong> 处差异
+                </span>
+                {result.counts.changed > 0 && (
+                  <span className="dd-stat is-changed pd-tabular">修改 {result.counts.changed}</span>
+                )}
+                {result.counts.added > 0 && (
+                  <span className="dd-stat is-added pd-tabular">新增 {result.counts.added}</span>
+                )}
+                {result.counts.removed > 0 && (
+                  <span className="dd-stat is-removed pd-tabular">删除 {result.counts.removed}</span>
+                )}
+              </>
+            ) : (
+              <span className="dd-total-muted">{result ? '无差异' : '等待输入'}</span>
+            )}
           </div>
 
-          {options.arrayMode === 'key' && (
-            <input
-              className="pd-input pd-input-sm dd-key-input"
-              value={keyDraft}
-              onChange={(event) => {
-                setKeyDraft(event.target.value)
-                if (event.target.value === '') commitKeys('')
-              }}
-              onBlur={() => commitKeys()}
-              onKeyDown={(event) => event.key === 'Enter' && commitKeys()}
-              placeholder={
-                result?.matchedKeys.length ? `自动：${result.matchedKeys.join(', ')}` : '配对字段（默认自动）'
-              }
-              aria-label="用于配对数组项的字段，多个用逗号分隔"
-              spellCheck={false}
-            />
-          )}
+          <span className="pd-spacer" />
 
-          <label className="pd-check">
-            <input
-              type="checkbox"
-              checked={options.loose}
-              onChange={(event) => setOptions({ ...options, loose: event.target.checked })}
-            />
-            <span>1 与 &quot;1&quot; 视为相同</span>
-          </label>
+          <GlassButtonGroup size="sm" material="clear" aria-label="输入操作">
+            <GlassButtonGroupItem
+              title="从 JSON 编辑器带入"
+              aria-label="从编辑器带入"
+              onClick={importFromEditor}
+            >
+              <Icon name="import" size={14} />
+              <span className="pd-hide-sm">带入</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem title="交换左右" aria-label="交换左右" onClick={swap}>
+              <Icon name="swap" size={14} />
+              <span className="pd-hide-sm">交换</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title={inputsOpen ? '收起输入区' : '展开输入区'}
+              aria-label={inputsOpen ? '收起输入区' : '展开输入区'}
+              aria-expanded={inputsOpen}
+              onClick={() => setInputsOpen(!inputsOpen)}
+            >
+              <Icon name={inputsOpen ? 'chevronUp' : 'chevronDown'} size={14} />
+              <span>{inputsOpen ? '收起输入' : '展开输入'}</span>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </header>
 
-          <label className="pd-check">
-            <input
-              type="checkbox"
-              checked={onlyDiff}
-              onChange={(event) => setOnlyDiff(event.target.checked)}
+        {inputsOpen && (
+          <div className="dd-inputs-grid">
+            {renderInput('left')}
+            {renderInput('right')}
+          </div>
+        )}
+
+        <div className="dd-options-bar">
+          <div className="dd-options-left">
+            <span className="dd-opt-label">数组</span>
+            <GlassTabs
+              size="sm"
+              aria-label="数组比较方式"
+              options={ARRAY_OPTIONS}
+              value={options.arrayMode}
+              onValueChange={(arrayMode) => setOptions({ ...options, arrayMode })}
+              highlightClassName="bg-white/95 dark:bg-white/18"
             />
-            <span>折叠相同</span>
-          </label>
+
+            {options.arrayMode === 'key' && (
+              <input
+                className="pd-input pd-input-sm dd-key-input"
+                value={keyDraft}
+                onChange={(event) => {
+                  setKeyDraft(event.target.value)
+                  if (event.target.value === '') commitKeys('')
+                }}
+                onBlur={() => commitKeys()}
+                onKeyDown={(event) => event.key === 'Enter' && commitKeys()}
+                placeholder={
+                  result?.matchedKeys.length ? `自动：${result.matchedKeys.join(', ')}` : '配对字段（默认自动）'
+                }
+                aria-label="用于配对数组项的字段，多个用逗号分隔"
+                spellCheck={false}
+              />
+            )}
+
+            <label className="pd-check">
+              <input
+                type="checkbox"
+                checked={options.loose}
+                onChange={(event) => setOptions({ ...options, loose: event.target.checked })}
+              />
+              <span>1 与 &quot;1&quot; 视为相同</span>
+            </label>
+
+            <label className="pd-check">
+              <input
+                type="checkbox"
+                checked={onlyDiff}
+                onChange={(event) => setOnlyDiff(event.target.checked)}
+              />
+              <span>折叠相同</span>
+            </label>
+          </div>
+
+          <div className="dd-nav">
+            {entries.length > 0 && (
+              <span className="dd-nav-pos pd-tabular">
+                {activeIndex === -1 ? '–' : activeIndex + 1} / {entries.length}
+              </span>
+            )}
+            <GlassButtonGroup size="sm" material="clear" disabled={!entries.length} aria-label="差异跳转">
+              <GlassButtonGroupItem
+                title="上一处 (K)"
+                aria-label="上一处差异"
+                disabled={!entries.length}
+                onClick={() => step(-1)}
+              >
+                <Icon name="chevronUp" size={14} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                title="下一处 (J)"
+                aria-label="下一处差异"
+                disabled={!entries.length}
+                onClick={() => step(1)}
+              >
+                <Icon name="chevronDown" size={14} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+          </div>
         </div>
 
-        <div className="dd-nav">
-          {entries.length > 0 && (
-            <span className="dd-nav-pos pd-tabular">
-              {activeIndex === -1 ? '–' : activeIndex + 1} / {entries.length}
-            </span>
-          )}
-          <button
-            type="button"
-            className="pd-icon-btn"
-            disabled={!entries.length}
-            onClick={() => step(-1)}
-            title="上一处 (K)"
-            aria-label="上一处差异"
-          >
-            <Icon name="chevronUp" size={15} />
-          </button>
-          <button
-            type="button"
-            className="pd-icon-btn"
-            disabled={!entries.length}
-            onClick={() => step(1)}
-            title="下一处 (J)"
-            aria-label="下一处差异"
-          >
-            <Icon name="chevronDown" size={15} />
-          </button>
-        </div>
+        <section className="dd-result-body" aria-label="对比结果">
+          {renderResult()}
+        </section>
       </div>
-
-      <section className="dd-result-body" aria-label="对比结果">
-        {renderResult()}
-      </section>
     </div>
   )
 }

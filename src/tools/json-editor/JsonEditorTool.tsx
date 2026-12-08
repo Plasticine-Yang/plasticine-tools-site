@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassTabs,
+} from '@/components/liquid-glass'
+import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
-import { toast } from '../../components/Toast'
 import { useCopy } from '../../lib/useCopy'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import JsonCodeEditor from './JsonCodeEditor'
@@ -14,6 +21,12 @@ type ViewMode = 'split' | 'code' | 'tree'
 const TEXT_KEY = 'plasticine-tools:json-editor:left-text'
 const LEGACY_SAMPLES = new Set([SAMPLE_LEFT, SAMPLE_RIGHT])
 const MAX_HISTORY = 50
+
+const VIEW_OPTIONS: { value: ViewMode; label: string; icon: ReactNode }[] = [
+  { value: 'split', label: '分栏', icon: <Icon name="split" size={14} /> },
+  { value: 'code', label: '文本', icon: <Icon name="code" size={14} /> },
+  { value: 'tree', label: '树形', icon: <Icon name="tree" size={14} /> },
+]
 
 function readInitialText(): string {
   try {
@@ -34,6 +47,8 @@ export default function JsonEditorTool() {
   const [text, setTextState] = useState<string>(readInitialText)
   const [history, setHistory] = useState<string[]>(() => [readInitialText()])
   const [cursor, setCursor] = useState(0)
+  const [transformOpen, setTransformOpen] = useState(false)
+  const [transformExpr, setTransformExpr] = useState('data')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { copy, copiedId } = useCopy()
 
@@ -100,6 +115,18 @@ export default function JsonEditorTool() {
     [parsed],
   )
 
+  const transformPreview = useMemo(() => {
+    if (!transformOpen || parsed.state !== 'ok') return null
+    try {
+      const fn = new Function('data', `return (${transformExpr})`) as (data: JsonValue) => unknown
+      const out = fn(structuredClone(parsed.value))
+      if (out === undefined) return { ok: false as const, error: '表达式返回了 undefined' }
+      return { ok: true as const, text: JSON.stringify(out, null, 2) }
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : '表达式执行失败' }
+    }
+  }, [transformOpen, parsed, transformExpr])
+
   const handleTreeChange = useCallback(
     (nextValue: JsonValue) => {
       commitText(JSON.stringify(nextValue, null, 2))
@@ -109,7 +136,7 @@ export default function JsonEditorTool() {
 
   const formatDoc = () => {
     if (parsed.state !== 'ok') {
-      toast('当前不是合法 JSON，无法格式化', 'error')
+      toast('当前不是合法 JSON，无法格式化')
       return
     }
     commitText(JSON.stringify(parsed.value, null, 2))
@@ -118,7 +145,7 @@ export default function JsonEditorTool() {
 
   const minifyDoc = () => {
     if (parsed.state !== 'ok') {
-      toast('当前不是合法 JSON，无法压缩', 'error')
+      toast('当前不是合法 JSON，无法压缩')
       return
     }
     commitText(JSON.stringify(parsed.value))
@@ -127,11 +154,29 @@ export default function JsonEditorTool() {
 
   const sortDoc = () => {
     if (parsed.state !== 'ok') {
-      toast('当前不是合法 JSON，无法排序', 'error')
+      toast('当前不是合法 JSON，无法排序')
       return
     }
     commitText(JSON.stringify(sortKeysDeep(parsed.value), null, 2))
     toast('已按字母顺序排列键名')
+  }
+
+  const toggleEscape = () => {
+    if (!text.trim()) return
+    // If the entire document is a JSON-encoded string containing JSON, unescape it; otherwise escape it.
+    if (parsed.state === 'ok' && typeof parsed.value === 'string') {
+      const inner = parseJson(parsed.value)
+      if (inner.state === 'ok') {
+        commitText(JSON.stringify(inner.value, null, 2))
+        toast('已反转义为 JSON')
+        return
+      }
+      commitText(parsed.value)
+      toast('已反转义')
+      return
+    }
+    commitText(JSON.stringify(text))
+    toast('已转义为 JSON 字符串')
   }
 
   const copyDoc = () => {
@@ -164,107 +209,118 @@ export default function JsonEditorTool() {
   const showTree = view === 'split' || view === 'tree'
 
   return (
-    <div className="pd-workspace">
-      <header className="pd-toolbar">
-        <div className="pd-segmented" role="group" aria-label="视图切换">
-          {(
-            [
-              { id: 'split', label: '分栏', icon: 'split' },
-              { id: 'code', label: '文本', icon: 'code' },
-              { id: 'tree', label: '树形', icon: 'tree' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`pd-seg-btn${view === item.id ? ' is-active' : ''}`}
-              aria-pressed={view === item.id}
-              onClick={() => setView(item.id)}
+    <div className="pd-workspace-shell">
+      <div className="pd-glass-surface pd-workspace">
+        <header className="pd-toolbar">
+          <GlassTabs
+            size="sm"
+            aria-label="视图切换"
+            options={VIEW_OPTIONS}
+            value={view}
+            onValueChange={setView}
+            highlightClassName="bg-white/95 dark:bg-white/18"
+          />
+
+          <GlassButtonGroup size="sm" material="clear" aria-label="格式化与转换">
+            <GlassButtonGroupItem
+              title="格式化 JSON"
+              aria-label="格式化 JSON"
+              disabled={parsed.state !== 'ok'}
+              onClick={formatDoc}
             >
-              <Icon name={item.icon} size={14} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
+              <Icon name="format" size={14} />
+              <span className="pd-hide-sm">格式化</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="压缩为单行"
+              aria-label="压缩为单行"
+              disabled={parsed.state !== 'ok'}
+              onClick={minifyDoc}
+            >
+              <Icon name="minify" size={14} />
+              <span className="pd-hide-sm">压缩</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="按键名排序"
+              aria-label="按键名排序"
+              disabled={parsed.state !== 'ok'}
+              onClick={sortDoc}
+            >
+              <Icon name="sort" size={14} />
+              <span className="pd-hide-sm">排序</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="转义 / 反转义"
+              aria-label="转义或反转义"
+              disabled={!text.trim()}
+              onClick={toggleEscape}
+            >
+              <Icon name="escape" size={14} />
+              <span className="pd-hide-md">转义</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="JS 表达式筛选与转换"
+              aria-label="筛选与转换"
+              disabled={parsed.state !== 'ok'}
+              onClick={() => setTransformOpen((v) => !v)}
+            >
+              <Icon name="wand" size={14} />
+              <span className="pd-hide-md">转换</span>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
 
-        <div className="pd-toolbar-group">
-          <button type="button" className="pd-btn" onClick={formatDoc} disabled={parsed.state !== 'ok'}>
-            <Icon name="format" size={14} />
-            <span>格式化</span>
-          </button>
-          <button type="button" className="pd-btn" onClick={minifyDoc} disabled={parsed.state !== 'ok'}>
-            <Icon name="minify" size={14} />
-            <span>压缩</span>
-          </button>
-          <button type="button" className="pd-btn" onClick={sortDoc} disabled={parsed.state !== 'ok'}>
-            <Icon name="sort" size={14} />
-            <span className="pd-hide-sm">排序</span>
-          </button>
-        </div>
+          <span className="pd-spacer" />
 
-        <span className="pd-spacer" />
+          <GlassButtonGroup size="sm" material="clear" aria-label="文档与历史操作">
+            <GlassButtonGroupItem
+              title="撤销 (Cmd+Z)"
+              aria-label="撤销"
+              disabled={!canUndo}
+              onClick={undo}
+            >
+              <Icon name="undo" size={14} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="重做 (Cmd+Shift+Z)"
+              aria-label="重做"
+              disabled={!canRedo}
+              onClick={redo}
+            >
+              <Icon name="redo" size={14} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="导入 JSON 文件"
+              aria-label="导入 JSON 文件"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Icon name="open" size={14} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="导出为 .json"
+              aria-label="导出为 .json"
+              disabled={!text}
+              onClick={downloadDoc}
+            >
+              <Icon name="download" size={14} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="复制全文"
+              aria-label="复制全文"
+              disabled={!text}
+              onClick={copyDoc}
+            >
+              <Icon name={copiedId === 'doc' ? 'check' : 'copy'} size={14} />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              title="清空"
+              aria-label="清空"
+              disabled={!text}
+              onClick={() => commitText('')}
+            >
+              <Icon name="trash" size={14} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
 
-        <div className="pd-toolbar-group">
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={undo}
-            disabled={!canUndo}
-            title="撤销"
-            aria-label="撤销"
-          >
-            <Icon name="undo" size={15} />
-          </button>
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={redo}
-            disabled={!canRedo}
-            title="重做"
-            aria-label="重做"
-          >
-            <Icon name="redo" size={15} />
-          </button>
-          <span className="pd-divider-v" aria-hidden="true" />
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={() => fileInputRef.current?.click()}
-            title="导入 JSON 文件"
-            aria-label="导入 JSON 文件"
-          >
-            <Icon name="open" size={15} />
-          </button>
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={downloadDoc}
-            disabled={!text}
-            title="导出为 .json"
-            aria-label="导出为 .json"
-          >
-            <Icon name="download" size={15} />
-          </button>
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={copyDoc}
-            disabled={!text}
-            title="复制全文"
-            aria-label="复制全文"
-          >
-            <Icon name={copiedId === 'doc' ? 'check' : 'copy'} size={15} />
-          </button>
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={() => commitText('')}
-            disabled={!text}
-            title="清空"
-            aria-label="清空"
-          >
-            <Icon name="trash" size={15} />
-          </button>
           <input
             ref={fileInputRef}
             type="file"
@@ -275,66 +331,113 @@ export default function JsonEditorTool() {
               event.target.value = ''
             }}
           />
-        </div>
-      </header>
+        </header>
 
-      <div className={`pd-editor-panes is-${view}`}>
-        {showCode && (
-          <section className="pd-pane" aria-label="JSON 文本编辑">
-            <JsonCodeEditor
-              value={text}
-              onChange={commitText}
-              ariaLabel="JSON 文本"
-              error={parsed.state === 'error' ? parsed : null}
-            />
-          </section>
-        )}
-
-        {showTree && (
-          <section className="pd-pane" aria-label="JSON 树形编辑">
-            {parsed.state === 'ok' ? (
-              <JsonTreeEditor value={parsed.value} onChange={handleTreeChange} />
-            ) : parsed.state === 'empty' ? (
-              <div className="pd-empty-state">
-                <p className="pd-empty-title">空文档</p>
-                <p className="pd-empty-desc">粘贴 JSON 内容，或从下面快速开始</p>
-                <div className="pd-empty-actions">
-                  <button type="button" className="pd-btn" onClick={() => commitText('{\n  \n}')}>
-                    新建对象 {'{}'}
-                  </button>
-                  <button type="button" className="pd-btn" onClick={() => commitText('[\n  \n]')}>
-                    新建数组 {'[]'}
-                  </button>
-                  <button type="button" className="pd-btn is-primary" onClick={loadSample}>
-                    载入示例
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="pd-empty-state">
-                <p className="pd-empty-title is-error">JSON 语法有误</p>
-                <p className="pd-empty-desc pd-mono">{parsed.message}</p>
-                {view === 'tree' && (
-                  <button type="button" className="pd-btn" onClick={() => setView('code')}>
-                    切到文本修复
-                  </button>
-                )}
-              </div>
+        {transformOpen && parsed.state === 'ok' && (
+          <div className="pd-transform-bar">
+            <div className="pd-transform-head">
+              <span className="pd-transform-label">筛选 / 转换（JS 表达式，变量为 data）</span>
+              <input
+                className="pd-input pd-input-sm pd-mono pd-transform-input"
+                value={transformExpr}
+                onChange={(event) => setTransformExpr(event.target.value)}
+                placeholder="例如：data.items.filter(x => x.active)"
+                aria-label="JSON 转换表达式"
+                spellCheck={false}
+              />
+              <GlassButton
+                size="sm"
+                material="tinted"
+                className="pd-accent-glass-btn"
+                disabled={!transformPreview?.ok}
+                onClick={() => {
+                  if (transformPreview?.ok) {
+                    commitText(transformPreview.text)
+                    setTransformOpen(false)
+                    toast('已应用转换结果')
+                  }
+                }}
+              >
+                应用
+              </GlassButton>
+              <GlassButton
+                size="sm"
+                material="clear"
+                aria-label="关闭转换栏"
+                onClick={() => setTransformOpen(false)}
+              >
+                关闭
+              </GlassButton>
+            </div>
+            {transformPreview && !transformPreview.ok && (
+              <div className="pd-transform-error">{transformPreview.error}</div>
             )}
-          </section>
+          </div>
         )}
-      </div>
 
-      <footer className="pd-statusbar" aria-live="polite">
-        <span className={`pd-status-dot is-${parsed.state}`} aria-hidden="true" />
-        <span className="pd-status-text">
-          {parsed.state === 'ok'
-            ? `合法 JSON · ${formatBytes(text)} · ${nodeCount} 个节点`
-            : parsed.state === 'error'
-              ? `语法错误${parsed.line ? `（第 ${parsed.line} 行）` : ''}`
-              : '空文档'}
-        </span>
-      </footer>
+        <div className={`pd-editor-panes is-${view}`}>
+          {showCode && (
+            <section className="pd-pane" aria-label="JSON 文本编辑">
+              <JsonCodeEditor
+                value={text}
+                onChange={commitText}
+                ariaLabel="JSON 文本"
+                error={parsed.state === 'error' ? parsed : null}
+              />
+            </section>
+          )}
+
+          {showTree && (
+            <section className="pd-pane" aria-label="JSON 树形编辑">
+              {parsed.state === 'ok' ? (
+                <JsonTreeEditor value={parsed.value} onChange={handleTreeChange} />
+              ) : parsed.state === 'empty' ? (
+                <div className="pd-empty-state">
+                  <p className="pd-empty-title">空文档</p>
+                  <p className="pd-empty-desc">粘贴 JSON 内容，或从下面快速开始</p>
+                  <div className="pd-empty-actions">
+                    <GlassButton size="sm" material="clear" onClick={() => commitText('{\n  \n}')}>
+                      新建对象 {'{}'}
+                    </GlassButton>
+                    <GlassButton size="sm" material="clear" onClick={() => commitText('[\n  \n]')}>
+                      新建数组 {'[]'}
+                    </GlassButton>
+                    <GlassButton
+                      size="sm"
+                      material="tinted"
+                      className="pd-accent-glass-btn"
+                      onClick={loadSample}
+                    >
+                      载入示例
+                    </GlassButton>
+                  </div>
+                </div>
+              ) : (
+                <div className="pd-empty-state">
+                  <p className="pd-empty-title is-error">JSON 语法有误</p>
+                  <p className="pd-empty-desc pd-mono">{parsed.message}</p>
+                  {view === 'tree' && (
+                    <GlassButton size="sm" material="clear" onClick={() => setView('code')}>
+                      切到文本修复
+                    </GlassButton>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        <footer className="pd-statusbar" aria-live="polite">
+          <span className={`pd-status-dot is-${parsed.state}`} aria-hidden="true" />
+          <span className="pd-status-text">
+            {parsed.state === 'ok'
+              ? `合法 JSON · ${formatBytes(text)} · ${nodeCount} 个节点`
+              : parsed.state === 'error'
+                ? `语法错误${parsed.line ? `（第 ${parsed.line} 行）` : ''}`
+                : '空文档'}
+          </span>
+        </footer>
+      </div>
     </div>
   )
 }

@@ -34,7 +34,13 @@ const PATHS = {
   duplicate: 'M6 6h9v9H6zM4 13V4h9',
   path: 'M4 15 8 5M10 15l4-10M15 10h2',
   unfoldAll: 'M6 7.5 10 4l4 3.5M6 12.5 10 16l4-3.5',
-  foldAll: 'M6 4.5 10 8l4-3.5M6 15.5 10 12l4 3.5',
+  foldAll: 'M6 4.5 10 8l4-3.5M6 15.5 10 12l4-3.5',
+  more: 'M5 10h.01M10 10h.01M15 10h.01',
+  arrowUp: 'M10 15.5V4.5M6 8.5 10 4.5l4 4',
+  arrowDown: 'M10 4.5v11M6 11.5 10 15.5l4-4',
+  wand: 'M4 16 13 7M11.5 5.5l3 3M15 3v2.5M16.25 4.25h-2.5M5.5 4v2M6.5 5h-2',
+  extract: 'M11 4h5v5M16 4l-6.5 6.5M9 5H5.5A1.5 1.5 0 0 0 4 6.5v8A1.5 1.5 0 0 0 5.5 16h8a1.5 1.5 0 0 0 1.5-1.5V11',
+  escape: 'M6 5 14 15M4 10h3M13 10h3',
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -99,6 +99,20 @@ export function formatJsonPath(path: PathSegment[]): string {
   )
 }
 
+export function getAtPath(root: JsonValue, path: PathSegment[]): JsonValue | undefined {
+  let curr: JsonValue = root
+  for (const seg of path) {
+    if (Array.isArray(curr) && typeof seg === 'number') {
+      curr = curr[seg]
+    } else if (curr !== null && typeof curr === 'object' && !Array.isArray(curr) && typeof seg === 'string') {
+      curr = curr[seg]
+    } else {
+      return undefined
+    }
+  }
+  return curr
+}
+
 export function setAtPath(root: JsonValue, path: PathSegment[], nextValue: JsonValue): JsonValue {
   if (path.length === 0) return nextValue
   const [head, ...rest] = path
@@ -146,14 +160,13 @@ export function renameKeyAtPath(
   oldKey: string,
   newKey: string,
 ): JsonValue {
-  const trimmed = newKey
-  if (oldKey === trimmed) return root
+  if (oldKey === newKey) return root
 
   const updateObj = (obj: JsonObject): JsonObject => {
-    if (Object.prototype.hasOwnProperty.call(obj, trimmed)) return obj
+    if (Object.prototype.hasOwnProperty.call(obj, newKey)) return obj
     const next: JsonObject = {}
     for (const [k, v] of Object.entries(obj)) {
-      next[k === oldKey ? trimmed : k] = v
+      next[k === oldKey ? newKey : k] = v
     }
     return next
   }
@@ -164,67 +177,18 @@ export function renameKeyAtPath(
     }
     return root
   }
-
-  const [head, ...rest] = parentPath
-  if (Array.isArray(root) && typeof head === 'number') {
-    const clone = root.slice()
-    clone[head] = renameKeyAtPath(root[head], rest, oldKey, trimmed)
-    return clone
-  }
-  if (root !== null && typeof root === 'object' && !Array.isArray(root) && typeof head === 'string') {
-    return { ...root, [head]: renameKeyAtPath(root[head], rest, oldKey, trimmed) }
-  }
-  return root
-}
-
-export function duplicateAtPath(root: JsonValue, path: PathSegment[]): JsonValue {
-  if (path.length === 0) return root
-  const parentPath = path.slice(0, -1)
-  const last = path[path.length - 1]
-
-  const updateContainer = (container: JsonValue): JsonValue => {
-    if (Array.isArray(container) && typeof last === 'number') {
-      const cloned = structuredClone(container[last])
-      const next = container.slice()
-      next.splice(last + 1, 0, cloned)
-      return next
-    }
-    if (container !== null && typeof container === 'object' && !Array.isArray(container) && typeof last === 'string') {
-      let candidate = `${last}_copy`
-      let i = 2
-      while (Object.prototype.hasOwnProperty.call(container, candidate)) {
-        candidate = `${last}_copy${i++}`
-      }
-      const next: JsonObject = {}
-      for (const [k, v] of Object.entries(container)) {
-        next[k] = v
-        if (k === last) {
-          next[candidate] = structuredClone(v)
-        }
-      }
-      return next
-    }
-    return container
-  }
-
-  if (parentPath.length === 0) return updateContainer(root)
   const target = getAtPath(root, parentPath)
-  if (target === undefined) return root
-  return setAtPath(root, parentPath, updateContainer(target))
+  if (target === undefined || target === null || typeof target !== 'object' || Array.isArray(target)) {
+    return root
+  }
+  return setAtPath(root, parentPath, updateObj(target))
 }
 
-export function getAtPath(root: JsonValue, path: PathSegment[]): JsonValue | undefined {
-  let curr: JsonValue = root
-  for (const seg of path) {
-    if (Array.isArray(curr) && typeof seg === 'number') {
-      curr = curr[seg]
-    } else if (curr !== null && typeof curr === 'object' && !Array.isArray(curr) && typeof seg === 'string') {
-      curr = curr[seg]
-    } else {
-      return undefined
-    }
-  }
-  return curr
+export function nextUniqueKey(obj: JsonObject, base = 'key'): string {
+  if (!Object.prototype.hasOwnProperty.call(obj, base)) return base
+  let i = 1
+  while (Object.prototype.hasOwnProperty.call(obj, `${base}${i}`)) i++
+  return `${base}${i}`
 }
 
 export function addChildAtPath(
@@ -245,11 +209,140 @@ export function addChildAtPath(
   return root
 }
 
-export function nextUniqueKey(obj: JsonObject, base = 'key'): string {
-  if (!Object.prototype.hasOwnProperty.call(obj, base)) return base
-  let i = 1
-  while (Object.prototype.hasOwnProperty.call(obj, `${base}${i}`)) i++
-  return `${base}${i}`
+export function insertSiblingAtPath(
+  root: JsonValue,
+  path: PathSegment[],
+  position: 'before' | 'after',
+  key: string | null,
+  value: JsonValue,
+): JsonValue {
+  if (path.length === 0) return root
+  const parentPath = path.slice(0, -1)
+  const last = path[path.length - 1]
+  const container = getAtPath(root, parentPath)
+  if (container === undefined) return root
+
+  if (Array.isArray(container) && typeof last === 'number') {
+    const next = container.slice()
+    const idx = position === 'before' ? last : last + 1
+    next.splice(idx, 0, value)
+    return setAtPath(root, parentPath, next)
+  }
+
+  if (container !== null && typeof container === 'object' && !Array.isArray(container) && typeof last === 'string') {
+    const desired = (key ?? '').trim()
+    const finalKey =
+      desired && !Object.prototype.hasOwnProperty.call(container, desired)
+        ? desired
+        : nextUniqueKey(container, desired || 'key')
+    const next: JsonObject = {}
+    for (const [k, v] of Object.entries(container)) {
+      if (k === last && position === 'before') next[finalKey] = value
+      next[k] = v
+      if (k === last && position === 'after') next[finalKey] = value
+    }
+    return setAtPath(root, parentPath, next)
+  }
+
+  return root
+}
+
+export function moveNodeAtPath(
+  root: JsonValue,
+  path: PathSegment[],
+  direction: 'up' | 'down',
+): JsonValue {
+  if (path.length === 0) return root
+  const parentPath = path.slice(0, -1)
+  const last = path[path.length - 1]
+  const container = getAtPath(root, parentPath)
+  if (container === undefined) return root
+
+  if (Array.isArray(container) && typeof last === 'number') {
+    const targetIdx = direction === 'up' ? last - 1 : last + 1
+    if (targetIdx < 0 || targetIdx >= container.length) return root
+    const next = container.slice()
+    ;[next[last], next[targetIdx]] = [next[targetIdx], next[last]]
+    return setAtPath(root, parentPath, next)
+  }
+
+  if (container !== null && typeof container === 'object' && !Array.isArray(container) && typeof last === 'string') {
+    const entries = Object.entries(container)
+    const idx = entries.findIndex(([k]) => k === last)
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (idx === -1 || targetIdx < 0 || targetIdx >= entries.length) return root
+    ;[entries[idx], entries[targetIdx]] = [entries[targetIdx], entries[idx]]
+    const next: JsonObject = {}
+    for (const [k, v] of entries) next[k] = v
+    return setAtPath(root, parentPath, next)
+  }
+
+  return root
+}
+
+export function sortContainerAtPath(
+  root: JsonValue,
+  containerPath: PathSegment[],
+  order: 'asc' | 'desc',
+): JsonValue {
+  const container = getAtPath(root, containerPath)
+  if (container === undefined) return root
+  const factor = order === 'asc' ? 1 : -1
+
+  if (Array.isArray(container)) {
+    const next = container.slice().sort((a, b) => {
+      if (typeof a === 'number' && typeof b === 'number') return (a - b) * factor
+      return String(a).localeCompare(String(b)) * factor
+    })
+    return setAtPath(root, containerPath, next)
+  }
+
+  if (container !== null && typeof container === 'object') {
+    const next: JsonObject = {}
+    for (const k of Object.keys(container).sort((a, b) => a.localeCompare(b) * factor)) {
+      next[k] = container[k]
+    }
+    return setAtPath(root, containerPath, next)
+  }
+
+  return root
+}
+
+export function duplicateAtPath(root: JsonValue, path: PathSegment[]): JsonValue {
+  if (path.length === 0) return root
+  const parentPath = path.slice(0, -1)
+  const last = path[path.length - 1]
+  const container = getAtPath(root, parentPath)
+  if (container === undefined) return root
+
+  if (Array.isArray(container) && typeof last === 'number') {
+    const next = container.slice()
+    next.splice(last + 1, 0, structuredClone(container[last]))
+    return setAtPath(root, parentPath, next)
+  }
+
+  if (container !== null && typeof container === 'object' && !Array.isArray(container) && typeof last === 'string') {
+    const candidate = nextUniqueKey(container, `${last}_copy`)
+    const next: JsonObject = {}
+    for (const [k, v] of Object.entries(container)) {
+      next[k] = v
+      if (k === last) next[candidate] = structuredClone(v)
+    }
+    return setAtPath(root, parentPath, next)
+  }
+
+  return root
+}
+
+export function wrapAtPath(
+  root: JsonValue,
+  path: PathSegment[],
+  wrapper: 'object' | 'array',
+): JsonValue {
+  const current = getAtPath(root, path)
+  if (current === undefined) return root
+  const wrapped: JsonValue = wrapper === 'array' ? [current] : { value: current }
+  return setAtPath(root, path, wrapped)
 }
 
 export function defaultValueForType(type: JsonType): JsonValue {
@@ -285,6 +378,28 @@ export function convertToType(raw: string, type: JsonType): JsonValue {
       return {}
     case 'array':
       return []
+  }
+}
+
+export function changeNodeType(value: JsonValue, nextType: JsonType): JsonValue {
+  if (getJsonType(value) === nextType) return value
+  switch (nextType) {
+    case 'string':
+      return typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value ?? '')
+    case 'number': {
+      const n = Number(value)
+      return Number.isFinite(n) ? n : 0
+    }
+    case 'boolean':
+      return Boolean(value)
+    case 'null':
+      return null
+    case 'object':
+      return Array.isArray(value)
+        ? Object.fromEntries(value.map((v, i) => [String(i), v]))
+        : { value }
+    case 'array':
+      return value !== null && typeof value === 'object' ? Object.values(value) : [value]
   }
 }
 

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassToaster } from '@/components/liquid-glass/glass-toast'
+import AmbientBackdrop from './components/AmbientBackdrop'
 import Icon from './components/Icon'
-import { Toaster } from './components/Toast'
 import { useTheme } from './lib/useTheme'
 import { tools } from './tools/registry'
 
@@ -35,53 +37,60 @@ export default function App() {
     setActiveId(id)
   }
 
+  const navOptions = useMemo(
+    () =>
+      tools.map((tool) => ({
+        value: tool.id,
+        label: tool.name,
+        icon: <Icon name={tool.icon} size={15} />,
+      })),
+    [],
+  )
+
   return (
-    <div className={`pd-app pd-app-${active.layout}`}>
-      <header className="pd-topbar">
-        <a className="pd-brand" href="#/" aria-label="Plasticine Tools">
-          <span className="pd-brand-mark" aria-hidden="true">
-            P
-          </span>
-          <span className="pd-brand-name">Plasticine</span>
-        </a>
+    <>
+      <AmbientBackdrop />
 
-        <nav className="pd-nav" aria-label="工具切换" role="tablist">
-          {tools.map((tool) => {
-            const isActive = tool.id === active.id
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`pd-nav-tab${isActive ? ' is-active' : ''}`}
-                onClick={() => selectTool(tool.id)}
-              >
-                <Icon name={tool.icon} size={15} />
-                <span>{tool.name}</span>
-              </button>
-            )
-          })}
-        </nav>
+      <div className={`pd-app pd-app-${active.layout}`}>
+        <header className="pd-topbar">
+          <a className="pd-brand" href="#/" aria-label="Plasticine Tools">
+            <span className="pd-brand-mark" aria-hidden="true">
+              P
+            </span>
+            <span className="pd-brand-name">Plasticine</span>
+          </a>
 
-        <div className="pd-topbar-end">
-          <button
-            type="button"
-            className="pd-icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-            title={theme === 'dark' ? '浅色模式' : '深色模式'}
-          >
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
-          </button>
-        </div>
-      </header>
+          <div className="pd-nav-wrap">
+            <GlassTabs
+              aria-label="工具切换"
+              size="md"
+              options={navOptions}
+              value={active.id}
+              onValueChange={selectTool}
+              highlightClassName="bg-white/95 dark:bg-white/18"
+            />
+          </div>
 
-      <main className="pd-stage" key={active.id}>
-        <ActiveComponent index={activeIndex} />
-      </main>
+          <div className="pd-topbar-end">
+            <GlassButton
+              size="sm"
+              material="clear"
+              tint={0.14}
+              aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              title={theme === 'dark' ? '浅色模式' : '深色模式'}
+              icon={<Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />}
+              onClick={toggleTheme}
+              className="w-9 px-0"
+            />
+          </div>
+        </header>
 
-      <Toaster />
-    </div>
+        <main className="pd-stage" key={active.id}>
+          <ActiveComponent index={activeIndex} />
+        </main>
+      </div>
+
+      <GlassToaster side="top" align="end" title="通知" />
+    </>
   )
 }

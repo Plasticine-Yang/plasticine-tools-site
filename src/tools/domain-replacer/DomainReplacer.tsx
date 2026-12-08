@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { GlassButton } from '@/components/liquid-glass'
+import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
-import { toast } from '../../components/Toast'
 import { useCopy } from '../../lib/useCopy'
 import { useLocalStorage } from '../../lib/useLocalStorage'
 import type { ToolProps } from '../registry'
@@ -64,7 +65,10 @@ export default function DomainReplacer(_props: ToolProps) {
   }, [profiles])
 
   const { groups, errors, sourceCount } = useMemo(
-    () => (input.trim() ? replaceOriginForProfiles(input, profiles, keepScheme) : { groups: [], errors: [], sourceCount: 0 }),
+    () =>
+      input.trim()
+        ? replaceOriginForProfiles(input, profiles, keepScheme)
+        : { groups: [], errors: [], sourceCount: 0 },
     [input, profiles, keepScheme],
   )
 
@@ -81,7 +85,7 @@ export default function DomainReplacer(_props: ToolProps) {
   const addProfile = () => {
     const normalized = normalizeDomain(domainDraft)
     if (!normalized) {
-      toast('请输入有效的目标域名', 'error')
+      toast('请输入有效的目标域名')
       return
     }
     const next: DomainProfile = {
@@ -124,7 +128,7 @@ export default function DomainReplacer(_props: ToolProps) {
     if (!editingId) return
     const normalized = normalizeDomain(editDomain)
     if (!normalized) {
-      toast('域名不能为空', 'error')
+      toast('域名不能为空')
       return
     }
     setProfiles((prev) =>
@@ -164,7 +168,7 @@ export default function DomainReplacer(_props: ToolProps) {
   return (
     <div className="dr-layout">
       <div className="dr-main">
-        <section className="dr-section" aria-label="原始链接">
+        <section className="pd-glass-surface dr-section" aria-label="原始链接">
           <header className="dr-section-head">
             <div className="dr-section-title-row">
               <h1 className="dr-title">域名替换</h1>
@@ -173,12 +177,12 @@ export default function DomainReplacer(_props: ToolProps) {
               </span>
             </div>
             <div className="dr-head-actions">
-              <button type="button" className="pd-btn" onClick={() => setInput(EXAMPLE_INPUT)}>
+              <GlassButton size="sm" material="clear" onClick={() => setInput(EXAMPLE_INPUT)}>
                 填入示例
-              </button>
-              <button type="button" className="pd-btn" onClick={() => setInput('')} disabled={!input}>
+              </GlassButton>
+              <GlassButton size="sm" material="clear" onClick={() => setInput('')} disabled={!input}>
                 清空
-              </button>
+              </GlassButton>
             </div>
           </header>
 
@@ -192,7 +196,7 @@ export default function DomainReplacer(_props: ToolProps) {
           />
         </section>
 
-        <section className="dr-section" aria-label="替换结果">
+        <section className="pd-glass-surface dr-section" aria-label="替换结果">
           <header className="dr-section-head">
             <div className="dr-section-title-row">
               <h2 className="dr-subtitle">替换结果</h2>
@@ -204,16 +208,18 @@ export default function DomainReplacer(_props: ToolProps) {
                     : '实时输出'}
               </span>
             </div>
-            <button
-              type="button"
-              className="pd-btn is-primary"
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="pd-accent-glass-btn"
               aria-label="复制全部替换结果"
               disabled={allOutputs.length === 0}
+              icon={<Icon name={copiedId === 'all' ? 'check' : 'copy'} size={14} />}
+              iconPosition="start"
               onClick={copyAll}
             >
-              <Icon name={copiedId === 'all' ? 'check' : 'copy'} size={14} />
-              <span>{copiedId === 'all' ? '已复制' : '复制全部'}</span>
-            </button>
+              {copiedId === 'all' ? '已复制' : '复制全部'}
+            </GlassButton>
           </header>
 
           <div className="dr-results" aria-live="polite">
@@ -287,7 +293,7 @@ export default function DomainReplacer(_props: ToolProps) {
       </div>
 
       <aside className="dr-aside" aria-label="目标域名管理">
-        <section className="dr-panel">
+        <section className="pd-glass-surface dr-panel">
           <header className="dr-panel-head">
             <h2 className="dr-subtitle">目标域名</h2>
             <span className="dr-meta pd-tabular">
@@ -325,10 +331,16 @@ export default function DomainReplacer(_props: ToolProps) {
                 aria-label="目标域名"
                 spellCheck={false}
               />
-              <button type="submit" className="pd-btn is-primary">
-                <Icon name="plus" size={14} />
-                <span>添加</span>
-              </button>
+              <GlassButton
+                type="submit"
+                size="sm"
+                material="tinted"
+                className="pd-accent-glass-btn shrink-0"
+                icon={<Icon name="plus" size={14} />}
+                iconPosition="start"
+              >
+                添加
+              </GlassButton>
             </div>
           </form>
 
@@ -370,12 +382,17 @@ export default function DomainReplacer(_props: ToolProps) {
                         aria-label="编辑域名"
                       />
                       <div className="dr-edit-actions">
-                        <button type="button" className="pd-btn is-primary" onClick={commitEdit}>
+                        <GlassButton
+                          size="sm"
+                          material="tinted"
+                          className="pd-accent-glass-btn"
+                          onClick={commitEdit}
+                        >
                           保存
-                        </button>
-                        <button type="button" className="pd-btn" onClick={() => setEditingId(null)}>
+                        </GlassButton>
+                        <GlassButton size="sm" material="clear" onClick={() => setEditingId(null)}>
                           取消
-                        </button>
+                        </GlassButton>
                       </div>
                     </li>
                   )
@@ -394,12 +411,8 @@ export default function DomainReplacer(_props: ToolProps) {
                         aria-label={`启用 ${profile.alias || profile.domain}`}
                       />
                       <span className="dr-domain-info">
-                        <span className="dr-domain-alias">
-                          {profile.alias || profile.domain}
-                        </span>
-                        {profile.alias && (
-                          <span className="dr-domain-host">{profile.domain}</span>
-                        )}
+                        <span className="dr-domain-alias">{profile.alias || profile.domain}</span>
+                        {profile.alias && <span className="dr-domain-host">{profile.domain}</span>}
                       </span>
                     </label>
 
