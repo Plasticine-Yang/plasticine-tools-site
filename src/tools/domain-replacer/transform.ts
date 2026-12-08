@@ -1,6 +1,13 @@
+export type DomainProfile = {
+  id: string
+  alias: string
+  domain: string
+  enabled: boolean
+}
+
 /**
- * Normalize a user-entered base domain: strip any scheme and trailing slashes.
- * e.g. "https://workspace-example.example.com/" -> "workspace-example.example.com"
+ * Normalize a user-entered domain: strip any scheme and trailing slashes.
+ * e.g. "https://test.example.com/" -> "test.example.com"
  */
 export function normalizeDomain(input: string): string {
   return input
@@ -14,15 +21,15 @@ export type TransformResult =
   | { ok: false; error: string }
 
 /**
- * Replace the origin (scheme + host + port) of `raw` with the configured base
- * domain while keeping the path, query string and hash untouched.
+ * Replace the origin (scheme + host + port) of `raw` with `targetDomain`
+ * while keeping the path, query string, and hash untouched.
  */
-export function replaceOrigin(raw: string, baseDomain: string, keepScheme = true): TransformResult {
+export function replaceOrigin(raw: string, targetDomain: string, keepScheme = true): TransformResult {
   const source = raw.trim()
   if (!source) return { ok: false, error: '链接为空' }
 
-  const domain = normalizeDomain(baseDomain)
-  if (!domain) return { ok: false, error: '请先配置基准域名' }
+  const domain = normalizeDomain(targetDomain)
+  if (!domain) return { ok: false, error: '目标域名为空' }
 
   let url: URL
   try {
@@ -39,26 +46,66 @@ export function replaceOrigin(raw: string, baseDomain: string, keepScheme = true
   return { ok: true, value: `${scheme}://${domain}${url.pathname}${url.search}${url.hash}` }
 }
 
-export type LineResult =
-  | { kind: 'empty' }
-  | { kind: 'ok'; input: string; output: string }
-  | { kind: 'error'; input: string; error: string }
+export type ParsedSourceLine =
+  | { kind: 'ok'; lineIndex: number; input: string }
+  | { kind: 'error'; lineIndex: number; input: string; error: string }
 
-/**
- * Transform every non-empty line of a multi-line input, preserving blank lines
- * so the output keeps the same shape as the input.
- */
-export function replaceOriginInLines(
-  input: string,
-  baseDomain: string,
-  keepScheme = true,
-): LineResult[] {
-  return input.split('\n').map((line) => {
+export function parseSourceLines(input: string): ParsedSourceLine[] {
+  const out: ParsedSourceLine[] = []
+  input.split('\n').forEach((line, lineIndex) => {
     const trimmed = line.trim()
-    if (!trimmed) return { kind: 'empty' }
-    const result = replaceOrigin(trimmed, baseDomain, keepScheme)
-    return result.ok
-      ? { kind: 'ok', input: trimmed, output: result.value }
-      : { kind: 'error', input: trimmed, error: result.error }
+    if (!trimmed) return
+    try {
+      const url = new URL(trimmed)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        out.push({ kind: 'error', lineIndex, input: trimmed, error: '只支持 http / https 链接' })
+      } else {
+        out.push({ kind: 'ok', lineIndex, input: trimmed })
+      }
+    } catch {
+      out.push({
+        kind: 'error',
+        lineIndex,
+        input: trimmed,
+        error: '不是合法的 URL（需要包含 http:// 或 https://）',
+      })
+    }
   })
+  return out
+}
+
+export type DomainGroupResult = {
+  profile: DomainProfile
+  normalizedDomain: string
+  items: { lineIndex: number; input: string; output: string }[]
+}
+
+export function replaceOriginForProfiles(
+  input: string,
+  profiles: DomainProfile[],
+  keepScheme = true,
+): {
+  groups: DomainGroupResult[]
+  errors: Extract<ParsedSourceLine, { kind: 'error' }>[]
+  sourceCount: number
+} {
+  const parsed = parseSourceLines(input)
+  const validLines = parsed.filter((x): x is Extract<ParsedSourceLine, { kind: 'ok' }> => x.kind === 'ok')
+  const errors = parsed.filter((x): x is Extract<ParsedSourceLine, { kind: 'error' }> => x.kind === 'error')
+
+  const activeProfiles = profiles
+    .filter((p) => p.enabled)
+    .map((p) => ({ profile: p, normalizedDomain: normalizeDomain(p.domain) }))
+    .filter((p) => Boolean(p.normalizedDomain))
+
+  const groups: DomainGroupResult[] = activeProfiles.map(({ profile, normalizedDomain }) => ({
+    profile,
+    normalizedDomain,
+    items: validLines.flatMap((line) => {
+      const res = replaceOrigin(line.input, normalizedDomain, keepScheme)
+      return res.ok ? [{ lineIndex: line.lineIndex, input: line.input, output: res.value }] : []
+    }),
+  }))
+
+  return { groups, errors, sourceCount: parsed.length }
 }

@@ -5,8 +5,9 @@ export type Theme = 'light' | 'dark'
 const STORAGE_KEY = 'plasticine-tools:theme'
 
 function readInitialTheme(): Theme {
-  if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
-    return 'dark'
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.dataset.theme
+    if (attr === 'dark' || attr === 'light') return attr
   }
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
@@ -25,11 +26,8 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement
+    root.dataset.theme = theme
     root.classList.toggle('dark', theme === 'dark')
-    const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#090b10' : '#eef2f8')
-    }
     try {
       window.localStorage.setItem(STORAGE_KEY, theme)
     } catch {
