@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Menu,
   MenuContent,
   MenuItem,
   MenuSeparator,
-  MenuTrigger,
 } from '@ui-sdk/react/menu'
 import {
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
 } from '@/components/liquid-glass'
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
@@ -18,6 +18,7 @@ import {
   GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { SURFACE_CARD } from '@/components/liquid-glass/glass-popup'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
 import { useCopy } from '../../lib/useCopy'
@@ -69,6 +70,20 @@ type EditingState =
       valueDraft: string
     }
   | null
+
+type NodeMenuState = {
+  pKey: string
+  path: PathSegment[]
+  nodeValue: JsonValue
+  siblingIndex: number
+  siblingCount: number
+  parentIsArray: boolean
+  anchor: HTMLElement | { x: number; y: number }
+  align: 'start' | 'end'
+  sideOffset: number
+  source: 'button' | 'context'
+  nonce: number
+}
 
 const TYPE_OPTIONS: { value: JsonType; label: string }[] = [
   { value: 'string', label: 'str' },
@@ -186,8 +201,18 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<EditingState>(null)
   const [selectedPath, setSelectedPath] = useState<PathSegment[]>([])
-  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null)
+  const [nodeMenu, setNodeMenu] = useState<NodeMenuState | null>(null)
+  const lastClosedRef = useRef<{ pKey: string; source: 'button' | 'context'; at: number } | null>(null)
+  const menuNonceRef = useRef(0)
   const { copy } = useCopy()
+
+  const openNodeMenu = (
+    next: Omit<NodeMenuState, 'nonce'>,
+  ) => {
+    setSelectedPath(next.path)
+    menuNonceRef.current += 1
+    setNodeMenu({ ...next, nonce: menuNonceRef.current })
+  }
 
   const searchMatches = useMemo(() => {
     const q = search.trim()
@@ -414,10 +439,9 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
       ? !searchMatches.ancestors.has(pKey) && collapsed.has(pKey)
       : collapsed.has(pKey)
     const isMatch = searchMatches?.matches.has(pKey) ?? false
-    const isRoot = path.length === 0
     const parentPath = path.slice(0, -1)
     const isSelected = pathToKey(selectedPath) === pKey
-    const isMenuOpen = openMenuKey === pKey
+    const isMenuOpen = nodeMenu?.pKey === pKey
     const timestamp = !isContainer ? detectTimestamp(nodeValue) : null
 
     const isEditingKey = editing?.kind === 'key' && editing.pathKey === pKey
@@ -451,6 +475,22 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
           className={`pd-tree-row${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}`}
           style={{ paddingLeft: `${depth * 18 + 8}px` }}
           onClick={() => setSelectedPath(path)}
+          onContextMenu={(event) => {
+            if (event.target instanceof Element && event.target.closest('input, textarea')) return
+            event.preventDefault()
+            openNodeMenu({
+              pKey,
+              path,
+              nodeValue,
+              siblingIndex,
+              siblingCount,
+              parentIsArray,
+              anchor: { x: event.clientX, y: event.clientY },
+              align: 'start',
+              sideOffset: 4,
+              source: 'context',
+            })
+          }}
         >
           {isContainer ? (
             <button
@@ -635,29 +675,179 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
               </button>
             )}
 
-            <Menu
-              open={isMenuOpen}
-              onOpenChange={(nextOpen) => setOpenMenuKey(nextOpen ? pKey : null)}
-            >
-              <MenuTrigger
-                render={
-                  <button
-                    type="button"
-                    className="pd-tree-action"
-                    title="更多节点操作"
-                    aria-label="更多节点操作"
-                  >
-                    <Icon name="more" size={14} />
-                  </button>
+            <button
+              type="button"
+              className="pd-tree-action"
+              title="更多节点操作"
+              aria-label="更多节点操作"
+              aria-haspopup="menu"
+              aria-expanded={isMenuOpen}
+              onClick={(event) => {
+                const last = lastClosedRef.current
+                if (
+                  last &&
+                  last.pKey === pKey &&
+                  last.source === 'button' &&
+                  Date.now() - last.at < 180
+                ) {
+                  lastClosedRef.current = null
+                  return
                 }
-              />
-              <MenuContent
-                align="end"
-                sideOffset={6}
-                collisionPadding={12}
-                className="pd-node-menu"
+                openNodeMenu({
+                  pKey,
+                  path,
+                  nodeValue,
+                  siblingIndex,
+                  siblingCount,
+                  parentIsArray,
+                  anchor: event.currentTarget,
+                  align: 'end',
+                  sideOffset: 6,
+                  source: 'button',
+                })
+              }}
+            >
+              <Icon name="more" size={14} />
+            </button>
+          </div>
+        </div>
+
+        {isContainer && !isCollapsed && (
+          <div className="pd-tree-children">
+            {entries.map(([childKey, childVal], idx) =>
+              renderNode(
+                childVal,
+                [...path, childKey],
+                childKey,
+                depth + 1,
+                idx,
+                entries.length,
+                Array.isArray(nodeValue),
+              ),
+            )}
+
+            {isAddingHere ? (
+              renderComposerRow(
+                depth + 1,
+                editing.isArray,
+                editing.keyDraft,
+                editing.type,
+                editing.valueDraft,
+                (patch) => setEditing({ ...editing, ...patch }),
+              )
+            ) : (
+              <div
+                className="pd-tree-inline-add-wrap"
+                style={{ paddingLeft: `${(depth + 1) * 18 + 26}px` }}
               >
-                <div className="pd-node-menu-list">
+                <button
+                  type="button"
+                  className="pd-tree-inline-add-btn"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    startAddChild(path, Array.isArray(nodeValue), pKey)
+                  }}
+                >
+                  <Icon name="plus" size={12} />
+                  <span>{Array.isArray(nodeValue) ? '添加项' : '添加字段'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {isInsertingAfter &&
+          renderComposerRow(
+            depth,
+            editing.parentIsArray,
+            editing.keyDraft,
+            editing.type,
+            editing.valueDraft,
+            (patch) => setEditing({ ...editing, ...patch }),
+            '后插',
+          )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="pd-tree-panel">
+      <div className="pd-tree-bar">
+        <div className="pd-tree-search-group">
+          <GlassInput
+            size="sm"
+            value={search}
+            onValueChange={setSearch}
+            start={<Icon name="search" size={14} />}
+            placeholder="搜索键名或值…"
+            clearLabel="清空搜索"
+            aria-label="搜索树节点"
+            className="w-64 max-w-full"
+          />
+          {searchMatches && (
+            <span className="pd-tree-search-count pd-tabular">{searchMatches.matches.size} 处</span>
+          )}
+        </div>
+
+        <GlassButtonGroup size="sm" material="clear" aria-label="展开与折叠">
+          <GlassButtonGroupItem title="全部展开" aria-label="全部展开" onClick={expandAll}>
+            <Icon name="unfoldAll" size={14} />
+            <span className="pd-hide-xs">展开</span>
+          </GlassButtonGroupItem>
+          <GlassButtonGroupItem title="全部折叠" aria-label="全部折叠" onClick={collapseAll}>
+            <Icon name="foldAll" size={14} />
+            <span className="pd-hide-xs">折叠</span>
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
+      </div>
+
+      <div className="pd-tree-scroll" role="tree" aria-label="JSON 树形视图">
+        {renderNode(value, [], null, 0, 0, 1, false)}
+      </div>
+
+      <div className="pd-tree-foot">
+        <span className="pd-tree-breadcrumb" title={formatJsonPath(selectedPath)}>
+          {formatJsonPath(selectedPath)}
+        </span>
+        <span className="pd-tree-hint">点击键/值直接编辑 · 右键或点 ⋯ 更多操作</span>
+      </div>
+
+      {nodeMenu && (
+        <Menu
+          key={nodeMenu.nonce}
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) {
+              lastClosedRef.current = {
+                pKey: nodeMenu.pKey,
+                source: nodeMenu.source,
+                at: Date.now(),
+              }
+              setNodeMenu(null)
+            }
+          }}
+        >
+          <MenuContent
+            data-glass-skip=""
+            anchor={nodeMenu.anchor}
+            align={nodeMenu.align}
+            sideOffset={nodeMenu.sideOffset}
+            collisionPadding={12}
+            render={
+              <GlassCard
+                {...SURFACE_CARD}
+                className="pd-node-menu overflow-visible! rounded-3xl p-1.5 origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:scale-100!"
+              />
+            }
+          >
+            {(() => {
+              const { path, nodeValue, pKey, siblingIndex, siblingCount, parentIsArray } = nodeMenu
+              const type = getJsonType(nodeValue)
+              const isContainer = type === 'object' || type === 'array'
+              const isRoot = path.length === 0
+
+              return (
+                <div className="pd-node-menu-scroll">
                   {isContainer && (
                     <MenuItem
                       className="pd-node-menu-item"
@@ -822,110 +1012,11 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
                     </>
                   )}
                 </div>
-              </MenuContent>
-            </Menu>
-          </div>
-        </div>
-
-        {isContainer && !isCollapsed && (
-          <div className="pd-tree-children">
-            {entries.map(([childKey, childVal], idx) =>
-              renderNode(
-                childVal,
-                [...path, childKey],
-                childKey,
-                depth + 1,
-                idx,
-                entries.length,
-                Array.isArray(nodeValue),
-              ),
-            )}
-
-            {isAddingHere ? (
-              renderComposerRow(
-                depth + 1,
-                editing.isArray,
-                editing.keyDraft,
-                editing.type,
-                editing.valueDraft,
-                (patch) => setEditing({ ...editing, ...patch }),
               )
-            ) : (
-              <div
-                className="pd-tree-inline-add-wrap"
-                style={{ paddingLeft: `${(depth + 1) * 18 + 26}px` }}
-              >
-                <button
-                  type="button"
-                  className="pd-tree-inline-add-btn"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    startAddChild(path, Array.isArray(nodeValue), pKey)
-                  }}
-                >
-                  <Icon name="plus" size={12} />
-                  <span>{Array.isArray(nodeValue) ? '添加项' : '添加字段'}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {isInsertingAfter &&
-          renderComposerRow(
-            depth,
-            editing.parentIsArray,
-            editing.keyDraft,
-            editing.type,
-            editing.valueDraft,
-            (patch) => setEditing({ ...editing, ...patch }),
-            '后插',
-          )}
-      </div>
-    )
-  }
-
-  return (
-    <div className="pd-tree-panel">
-      <div className="pd-tree-bar">
-        <div className="pd-tree-search-group">
-          <GlassInput
-            size="sm"
-            value={search}
-            onValueChange={setSearch}
-            start={<Icon name="search" size={14} />}
-            placeholder="搜索键名或值…"
-            clearLabel="清空搜索"
-            aria-label="搜索树节点"
-            className="w-64 max-w-full"
-          />
-          {searchMatches && (
-            <span className="pd-tree-search-count pd-tabular">{searchMatches.matches.size} 处</span>
-          )}
-        </div>
-
-        <GlassButtonGroup size="sm" material="clear" aria-label="展开与折叠">
-          <GlassButtonGroupItem title="全部展开" aria-label="全部展开" onClick={expandAll}>
-            <Icon name="unfoldAll" size={14} />
-            <span className="pd-hide-xs">展开</span>
-          </GlassButtonGroupItem>
-          <GlassButtonGroupItem title="全部折叠" aria-label="全部折叠" onClick={collapseAll}>
-            <Icon name="foldAll" size={14} />
-            <span className="pd-hide-xs">折叠</span>
-          </GlassButtonGroupItem>
-        </GlassButtonGroup>
-      </div>
-
-      <div className="pd-tree-scroll" role="tree" aria-label="JSON 树形视图">
-        {renderNode(value, [], null, 0, 0, 1, false)}
-      </div>
-
-      <div className="pd-tree-foot">
-        <span className="pd-tree-breadcrumb" title={formatJsonPath(selectedPath)}>
-          {formatJsonPath(selectedPath)}
-        </span>
-        <span className="pd-tree-hint">点击键/值直接编辑 · 点 ⋯ 更多操作</span>
-      </div>
+            })()}
+          </MenuContent>
+        </Menu>
+      )}
     </div>
   )
 }

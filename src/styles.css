@@ -844,54 +844,32 @@
   color: var(--pd-color-ink);
 }
 
-/* Floating Node Action Menu */
+/* Floating Node Action Menu (WebGL2 Liquid Glass via GlassCard) */
 
 .pd-node-menu {
   min-width: 196px;
-  max-height: min(var(--available-height, calc(100dvh - 24px)), calc(100dvh - 24px));
+  font-family: var(--pd-font-body);
+  /* @ui-sdk registers --available-height with inherits: false; forward it to the inner scroller */
+  --pd-menu-max-h: min(calc(var(--available-height, calc(100dvh - 24px)) - 14px), calc(100dvh - 38px));
+}
+
+.pd-node-menu:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--pd-color-accent) 42%, transparent);
+}
+
+.pd-node-menu-scroll {
+  max-height: var(--pd-menu-max-h);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px;
-  border-radius: var(--pd-radius-lg);
-  background: color-mix(in oklch, var(--pd-color-surface-raised) 92%, transparent);
-  backdrop-filter: blur(22px) saturate(1.5);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  border: 1px solid color-mix(in oklch, var(--pd-color-surface-raised) 70%, var(--pd-color-border));
-  box-shadow:
-    0 1px 0 0 color-mix(in oklch, var(--pd-color-surface-raised) 88%, transparent) inset,
-    0 18px 42px -12px color-mix(in oklch, var(--pd-color-ink) 22%, transparent),
-    0 4px 12px -4px color-mix(in oklch, var(--pd-color-ink) 8%, transparent);
-  font-family: var(--pd-font-body);
-  color: var(--pd-color-ink);
-  outline: none;
-  transform-origin: var(--transform-origin);
-  transition:
-    opacity var(--pd-motion-fast) var(--pd-motion-ease),
-    transform var(--pd-motion-fast) var(--pd-motion-ease);
-}
-
-.pd-node-menu[data-starting-style],
-.pd-node-menu[data-ending-style] {
-  opacity: 0;
-  transform: scale(0.97);
-}
-
-[data-theme="dark"] .pd-node-menu {
-  background: color-mix(in oklch, var(--pd-color-surface-raised) 92%, transparent);
-  border-color: color-mix(in oklch, var(--pd-color-ink) 14%, transparent);
-  box-shadow:
-    0 1px 0 0 color-mix(in oklch, var(--pd-color-ink) 10%, transparent) inset,
-    0 22px 48px -12px color-mix(in oklch, var(--pd-color-bg) 85%, transparent);
-}
-
-.pd-node-menu-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .pd-node-menu-label {
-  padding: 2px 8px 3px;
+  flex-shrink: 0;
+  padding: 2px 10px 3px;
   font-size: 11px;
   font-weight: 500;
   color: var(--pd-color-ink-muted);
@@ -901,11 +879,12 @@
 .pd-node-menu-item {
   width: 100%;
   height: 30px;
-  padding: 0 9px;
+  flex-shrink: 0;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--pd-radius-sm);
+  border-radius: var(--pd-radius-md);
   background: transparent;
-  color: var(--pd-color-ink);
+  color: inherit;
   font-size: 12.5px;
   font-weight: 500;
   display: flex;
@@ -920,7 +899,7 @@
 
 .pd-node-menu-item:hover,
 .pd-node-menu-item[data-highlighted] {
-  background: color-mix(in oklch, var(--pd-color-ink) 8%, transparent);
+  background: color-mix(in oklch, currentColor 10%, transparent);
 }
 
 .pd-node-menu-item:focus-visible {
@@ -934,27 +913,28 @@
 
 .pd-node-menu-item.is-danger:hover,
 .pd-node-menu-item.is-danger[data-highlighted] {
-  background: color-mix(in oklch, var(--pd-color-danger) 12%, transparent);
+  background: color-mix(in oklch, var(--pd-color-danger) 14%, transparent);
 }
 
 .pd-node-menu-sep {
   height: 1px;
   flex-shrink: 0;
-  background: color-mix(in oklch, var(--pd-color-border) 85%, transparent);
-  margin: 4px 6px;
+  background: color-mix(in oklch, currentColor 14%, transparent);
+  margin: 4px 10px;
 }
 
 .pd-node-menu-types {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
-  padding: 2px 4px 3px;
+  padding: 2px 6px 3px;
 }
 
 .pd-node-type-chip {
   height: 26px;
-  border: 1px solid var(--pd-color-border);
-  border-radius: 6px;
+  border: 1px solid color-mix(in oklch, currentColor 18%, transparent);
+  border-radius: 8px;
   background: transparent;
   color: var(--pd-color-ink-muted);
   font-family: var(--pd-font-mono);
@@ -975,7 +955,7 @@
 .pd-node-type-chip[data-highlighted]:not([data-disabled]) {
   color: var(--pd-color-ink);
   border-color: var(--pd-color-accent);
-  background: color-mix(in oklch, var(--pd-color-accent) 10%, transparent);
+  background: color-mix(in oklch, var(--pd-color-accent) 12%, transparent);
 }
 
 .pd-node-type-chip:focus-visible {
@@ -988,12 +968,6 @@
   border-color: var(--pd-color-accent);
   color: var(--pd-color-accent-ink);
   cursor: default;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pd-node-menu {
-    transition: none;
-  }
 }
 
 /* Always-visible inline "+ 添加字段 / + 添加项" button */
