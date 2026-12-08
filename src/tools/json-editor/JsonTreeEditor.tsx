@@ -1,4 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+} from '@/components/liquid-glass'
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
 import { useCopy } from '../../lib/useCopy'
@@ -123,27 +136,51 @@ function summarizeContainer(value: JsonObject | JsonArray): string {
   return keys.length === 0 ? '{ }' : `{ ${keys.length} 键 }`
 }
 
+function GlassMiniPicker<T extends string>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: T
+  options: readonly { value: T; label: string }[]
+  onChange: (next: T) => void
+  ariaLabel: string
+}) {
+  const current = options.find((o) => o.value === value)?.label ?? value
+  return (
+    <GlassDropdownMenu tempo="quick">
+      <GlassDropdownMenuTrigger
+        aria-label={ariaLabel}
+        className="h-8 px-3 text-[12px] font-mono"
+      >
+        <span>{current}</span>
+        <Icon name="chevronDown" size={12} />
+      </GlassDropdownMenuTrigger>
+      <GlassDropdownMenuContent align="start" className="min-w-24 text-[13px]">
+        {options.map((opt) => (
+          <GlassDropdownMenuItem
+            key={opt.value}
+            className="h-8 px-3 font-mono text-[12.5px]"
+            onSelect={() => onChange(opt.value)}
+          >
+            <span className="flex w-full items-center justify-between gap-2">
+              <span>{opt.label}</span>
+              {opt.value === value && <Icon name="check" size={12} />}
+            </span>
+          </GlassDropdownMenuItem>
+        ))}
+      </GlassDropdownMenuContent>
+    </GlassDropdownMenu>
+  )
+}
+
 export default function JsonTreeEditor({ value, onChange }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<EditingState>(null)
-  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null)
   const [selectedPath, setSelectedPath] = useState<PathSegment[]>([])
   const { copy } = useCopy()
-
-  useEffect(() => {
-    if (!openMenuKey) return
-    const close = () => setOpenMenuKey(null)
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenuKey(null)
-    }
-    window.addEventListener('click', close)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('click', close)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [openMenuKey])
 
   const searchMatches = useMemo(() => {
     const q = search.trim()
@@ -168,24 +205,20 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   }
 
   const startEditKey = (parentPath: PathSegment[], oldKey: string, pKey: string) => {
-    setOpenMenuKey(null)
     setEditing({ kind: 'key', pathKey: pKey, parentPath, oldKey, draft: oldKey })
   }
 
   const startEditValue = (path: PathSegment[], nodeValue: JsonValue, pKey: string) => {
-    setOpenMenuKey(null)
     const type = getJsonType(nodeValue)
     if (type === 'boolean') {
       onChange(setAtPath(value, path, !nodeValue))
       return
     }
-    const draft =
-      type === 'string' || type === 'number' ? String(nodeValue) : ''
+    const draft = type === 'string' || type === 'number' ? String(nodeValue) : ''
     setEditing({ kind: 'value', pathKey: pKey, path, type, draft })
   }
 
   const startAddChild = (containerPath: PathSegment[], isArray: boolean, pKey: string) => {
-    setOpenMenuKey(null)
     setCollapsed((prev) => {
       if (!prev.has(pKey)) return prev
       const next = new Set(prev)
@@ -209,7 +242,6 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     parentIsArray: boolean,
     pKey: string,
   ) => {
-    setOpenMenuKey(null)
     setEditing({
       kind: 'insert',
       pathKey: pKey,
@@ -267,14 +299,12 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     const formatted = formatJsonPath(path)
     void copy(formatted, `path:${formatted}`)
     toast(`已复制路径 ${formatted}`)
-    setOpenMenuKey(null)
   }
 
   const copyValue = (nodeValue: JsonValue, pKey: string) => {
     const text = typeof nodeValue === 'string' ? nodeValue : JSON.stringify(nodeValue, null, 2)
     void copy(text, `val:${pKey}`)
     toast('已复制节点值')
-    setOpenMenuKey(null)
   }
 
   const renderComposerRow = (
@@ -293,67 +323,71 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     >
       {labelHint && <span className="pd-tree-composer-tag">{labelHint}</span>}
       {!isArray && (
-        <input
-          className="pd-tree-inline-input is-key"
+        <GlassInput
+          size="sm"
+          clearable={false}
           value={keyDraft}
-          onChange={(event) => onUpdate({ keyDraft: event.target.value })}
+          onValueChange={(next) => onUpdate({ keyDraft: next })}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commitEdit()
             if (event.key === 'Escape') setEditing(null)
           }}
           placeholder="字段名"
           aria-label="新字段名"
+          className="w-36"
+          inputClassName="font-mono text-[12.5px]"
           autoFocus
         />
       )}
-      <select
-        className="pd-tree-type-select"
+      <GlassMiniPicker
         value={type}
-        aria-label="新值类型"
-        onChange={(event) => onUpdate({ type: event.target.value as JsonType })}
-      >
-        {TYPE_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        options={TYPE_OPTIONS}
+        onChange={(nextType) => onUpdate({ type: nextType })}
+        ariaLabel="新值类型"
+      />
       {type === 'boolean' ? (
-        <select
-          className="pd-tree-type-select"
+        <GlassMiniPicker
           value={valueDraft === 'true' ? 'true' : 'false'}
-          aria-label="新布尔值"
-          onChange={(event) => onUpdate({ valueDraft: event.target.value })}
-          autoFocus={isArray}
-        >
-          <option value="false">false</option>
-          <option value="true">true</option>
-        </select>
+          options={[
+            { value: 'false', label: 'false' },
+            { value: 'true', label: 'true' },
+          ]}
+          onChange={(nextVal) => onUpdate({ valueDraft: nextVal })}
+          ariaLabel="新布尔值"
+        />
       ) : type === 'string' || type === 'number' ? (
-        <input
-          className="pd-tree-inline-input"
+        <GlassInput
+          size="sm"
+          clearable={false}
           value={valueDraft}
-          onChange={(event) => onUpdate({ valueDraft: event.target.value })}
+          onValueChange={(next) => onUpdate({ valueDraft: next })}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commitEdit()
             if (event.key === 'Escape') setEditing(null)
           }}
           placeholder={type === 'number' ? '0' : '值'}
           aria-label="新值"
+          className="w-44"
+          inputClassName="font-mono text-[12.5px]"
           autoFocus={isArray}
         />
       ) : null}
-      <button type="button" className="pd-tree-mini-btn is-primary" onClick={commitEdit} aria-label="确认">
-        <Icon name="check" size={12} />
-      </button>
-      <button
-        type="button"
-        className="pd-tree-mini-btn"
+      <GlassButton
+        size="sm"
+        material="tinted"
+        className="pd-accent-glass-btn w-8 px-0"
+        icon={<Icon name="check" size={13} />}
+        onClick={commitEdit}
+        aria-label="确认"
+      />
+      <GlassButton
+        size="sm"
+        material="tinted"
+        className="pd-neutral-glass-btn w-8 px-0"
+        icon={<Icon name="x" size={13} />}
         onClick={() => setEditing(null)}
         aria-label="取消"
-      >
-        <Icon name="x" size={12} />
-      </button>
+      />
     </div>
   )
 
@@ -385,7 +419,6 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
       editing?.kind === 'insert' && editing.pathKey === pKey && editing.position === 'before'
     const isInsertingAfter =
       editing?.kind === 'insert' && editing.pathKey === pKey && editing.position === 'after'
-    const isMenuOpen = openMenuKey === pKey
 
     const entries: [string | number, JsonValue][] = isContainer
       ? Array.isArray(nodeValue)
@@ -407,7 +440,7 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
           )}
 
         <div
-          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}`}
+          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}`}
           style={{ paddingLeft: `${depth * 18 + 8}px` }}
           onClick={() => setSelectedPath(path)}
         >
@@ -431,14 +464,38 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
             <>
               {typeof label === 'string' ? (
                 isEditingKey ? (
-                  <InlineInput
-                    value={editing.draft}
-                    onChange={(draft) => setEditing({ ...editing, draft })}
-                    onCommit={commitEdit}
-                    onCancel={() => setEditing(null)}
-                    ariaLabel="编辑键名"
-                    className="pd-tree-inline-input is-key"
-                  />
+                  <div className="pd-tree-editor-inline" onClick={(event) => event.stopPropagation()}>
+                    <GlassInput
+                      size="sm"
+                      clearable={false}
+                      value={editing.draft}
+                      onValueChange={(draft) => setEditing({ ...editing, draft })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') commitEdit()
+                        if (event.key === 'Escape') setEditing(null)
+                      }}
+                      aria-label="编辑键名"
+                      className="w-36"
+                      inputClassName="font-mono text-[12.5px]"
+                      autoFocus
+                    />
+                    <GlassButton
+                      size="sm"
+                      material="tinted"
+                      className="pd-accent-glass-btn w-8 px-0"
+                      icon={<Icon name="check" size={13} />}
+                      onClick={commitEdit}
+                      aria-label="保存键名"
+                    />
+                    <GlassButton
+                      size="sm"
+                      material="tinted"
+                      className="pd-neutral-glass-btn w-8 px-0"
+                      icon={<Icon name="x" size={13} />}
+                      onClick={() => setEditing(null)}
+                      aria-label="取消编辑键名"
+                    />
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -461,63 +518,66 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
 
           {isEditingValue ? (
             <div className="pd-tree-editor-inline" onClick={(event) => event.stopPropagation()}>
-              <select
-                className="pd-tree-type-select"
+              <GlassMiniPicker
                 value={editing.type}
-                aria-label="值类型"
-                onChange={(event) => {
-                  const nextType = event.target.value as JsonType
+                options={TYPE_OPTIONS}
+                onChange={(nextType) =>
                   setEditing({
                     ...editing,
                     type: nextType,
                     draft: nextType === 'boolean' ? 'false' : nextType === 'null' ? '' : editing.draft,
                   })
-                }}
-              >
-                {TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                }
+                ariaLabel="值类型"
+              />
 
               {editing.type === 'boolean' ? (
-                <select
-                  className="pd-tree-type-select"
+                <GlassMiniPicker
                   value={editing.draft === 'true' ? 'true' : 'false'}
-                  aria-label="布尔值"
-                  onChange={(event) => setEditing({ ...editing, draft: event.target.value })}
-                  autoFocus
-                >
-                  <option value="true">true</option>
-                  <option value="false">false</option>
-                </select>
+                  options={[
+                    { value: 'true', label: 'true' },
+                    { value: 'false', label: 'false' },
+                  ]}
+                  onChange={(nextVal) => setEditing({ ...editing, draft: nextVal })}
+                  ariaLabel="布尔值"
+                />
               ) : editing.type === 'null' || editing.type === 'object' || editing.type === 'array' ? (
                 <span className="pd-tree-val-preview">
                   {editing.type === 'null' ? 'null' : editing.type === 'object' ? '{}' : '[]'}
                 </span>
               ) : (
-                <InlineInput
+                <GlassInput
+                  size="sm"
+                  clearable={false}
                   value={editing.draft}
-                  onChange={(draft) => setEditing({ ...editing, draft })}
-                  onCommit={commitEdit}
-                  onCancel={() => setEditing(null)}
-                  ariaLabel="编辑值"
-                  className="pd-tree-inline-input"
+                  onValueChange={(draft) => setEditing({ ...editing, draft })}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') commitEdit()
+                    if (event.key === 'Escape') setEditing(null)
+                  }}
+                  aria-label="编辑值"
+                  className="w-48"
+                  inputClassName="font-mono text-[12.5px]"
+                  autoFocus
                 />
               )}
 
-              <button type="button" className="pd-tree-mini-btn is-primary" onClick={commitEdit} aria-label="保存">
-                <Icon name="check" size={12} />
-              </button>
-              <button
-                type="button"
-                className="pd-tree-mini-btn"
+              <GlassButton
+                size="sm"
+                material="tinted"
+                className="pd-accent-glass-btn w-8 px-0"
+                icon={<Icon name="check" size={13} />}
+                onClick={commitEdit}
+                aria-label="保存"
+              />
+              <GlassButton
+                size="sm"
+                material="tinted"
+                className="pd-neutral-glass-btn w-8 px-0"
+                icon={<Icon name="x" size={13} />}
                 onClick={() => setEditing(null)}
                 aria-label="取消"
-              >
-                <Icon name="x" size={12} />
-              </button>
+              />
             </div>
           ) : isContainer ? (
             <button
@@ -566,231 +626,177 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
                 <Icon name="plus" size={13} />
               </button>
             )}
-            <button
-              type="button"
-              className="pd-tree-action"
-              title="更多节点操作"
-              aria-label="更多节点操作"
-              aria-expanded={isMenuOpen}
-              onClick={() => setOpenMenuKey((cur) => (cur === pKey ? null : pKey))}
-            >
-              <Icon name="more" size={14} />
-            </button>
 
-            {isMenuOpen && (
-              <div className="pd-node-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+            <GlassDropdownMenu tempo="quick">
+              <GlassDropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="pd-tree-action"
+                  title="更多节点操作"
+                  aria-label="更多节点操作"
+                >
+                  <Icon name="more" size={14} />
+                </button>
+              </GlassDropdownMenuTrigger>
+              <GlassDropdownMenuContent align="end" className="min-w-44 text-[13px]">
                 {isContainer && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pd-node-menu-item"
-                    onClick={() => startAddChild(path, Array.isArray(nodeValue), pKey)}
+                  <GlassDropdownMenuItem
+                    className="h-8 gap-2 px-3 text-[13px]"
+                    onSelect={() => startAddChild(path, Array.isArray(nodeValue), pKey)}
                   >
                     <Icon name="plus" size={13} />
                     <span>{Array.isArray(nodeValue) ? '添加数组项' : '添加子字段'}</span>
-                  </button>
+                  </GlassDropdownMenuItem>
                 )}
 
                 {!isRoot && (
                   <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="pd-node-menu-item"
-                      onClick={() => startInsertSibling(path, 'before', parentIsArray, pKey)}
+                    <GlassDropdownMenuItem
+                      className="h-8 gap-2 px-3 text-[13px]"
+                      onSelect={() => startInsertSibling(path, 'before', parentIsArray, pKey)}
                     >
                       <Icon name="plus" size={13} />
                       <span>在上方插入</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="pd-node-menu-item"
-                      onClick={() => startInsertSibling(path, 'after', parentIsArray, pKey)}
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem
+                      className="h-8 gap-2 px-3 text-[13px]"
+                      onSelect={() => startInsertSibling(path, 'after', parentIsArray, pKey)}
                     >
                       <Icon name="plus" size={13} />
                       <span>在下方插入</span>
-                    </button>
+                    </GlassDropdownMenuItem>
                   </>
                 )}
 
-                <div className="pd-node-menu-sep" />
+                <GlassDropdownMenuSeparator />
 
-                <div className="pd-node-menu-types" aria-label="转换节点类型">
-                  {TYPE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={`pd-node-type-chip${type === opt.value ? ' is-current' : ''}`}
-                      onClick={() => {
-                        onChange(setAtPath(value, path, changeNodeType(nodeValue, opt.value)))
-                        setOpenMenuKey(null)
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                {TYPE_OPTIONS.filter((opt) => opt.value !== type).map((opt) => (
+                  <GlassDropdownMenuItem
+                    key={opt.value}
+                    className="h-7 gap-2 px-3 font-mono text-[12px]"
+                    onSelect={() => onChange(setAtPath(value, path, changeNodeType(nodeValue, opt.value)))}
+                  >
+                    <span>转为 {opt.label}</span>
+                  </GlassDropdownMenuItem>
+                ))}
 
-                <div className="pd-node-menu-sep" />
+                <GlassDropdownMenuSeparator />
 
                 {isContainer && (
                   <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="pd-node-menu-item"
-                      onClick={() => {
+                    <GlassDropdownMenuItem
+                      className="h-8 gap-2 px-3 text-[13px]"
+                      onSelect={() => {
                         onChange(sortContainerAtPath(value, path, 'asc'))
-                        setOpenMenuKey(null)
                         toast('已升序排列子节点')
                       }}
                     >
                       <Icon name="sort" size={13} />
                       <span>子节点升序</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="pd-node-menu-item"
-                      onClick={() => {
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem
+                      className="h-8 gap-2 px-3 text-[13px]"
+                      onSelect={() => {
                         onChange(sortContainerAtPath(value, path, 'desc'))
-                        setOpenMenuKey(null)
                         toast('已降序排列子节点')
                       }}
                     >
                       <Icon name="sort" size={13} />
                       <span>子节点降序</span>
-                    </button>
+                    </GlassDropdownMenuItem>
                   </>
                 )}
 
                 {!isRoot && siblingIndex > 0 && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pd-node-menu-item"
-                    onClick={() => {
-                      onChange(moveNodeAtPath(value, path, 'up'))
-                      setOpenMenuKey(null)
-                    }}
+                  <GlassDropdownMenuItem
+                    className="h-8 gap-2 px-3 text-[13px]"
+                    onSelect={() => onChange(moveNodeAtPath(value, path, 'up'))}
                   >
                     <Icon name="arrowUp" size={13} />
                     <span>上移</span>
-                  </button>
+                  </GlassDropdownMenuItem>
                 )}
 
                 {!isRoot && siblingIndex < siblingCount - 1 && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pd-node-menu-item"
-                    onClick={() => {
-                      onChange(moveNodeAtPath(value, path, 'down'))
-                      setOpenMenuKey(null)
-                    }}
+                  <GlassDropdownMenuItem
+                    className="h-8 gap-2 px-3 text-[13px]"
+                    onSelect={() => onChange(moveNodeAtPath(value, path, 'down'))}
                   >
                     <Icon name="arrowDown" size={13} />
                     <span>下移</span>
-                  </button>
+                  </GlassDropdownMenuItem>
                 )}
 
                 {!isRoot && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pd-node-menu-item"
-                    onClick={() => {
-                      onChange(duplicateAtPath(value, path))
-                      setOpenMenuKey(null)
-                    }}
+                  <GlassDropdownMenuItem
+                    className="h-8 gap-2 px-3 text-[13px]"
+                    onSelect={() => onChange(duplicateAtPath(value, path))}
                   >
                     <Icon name="duplicate" size={13} />
                     <span>复制节点</span>
-                  </button>
+                  </GlassDropdownMenuItem>
                 )}
 
                 {!isRoot && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="pd-node-menu-item"
-                    onClick={() => {
+                  <GlassDropdownMenuItem
+                    className="h-8 gap-2 px-3 text-[13px]"
+                    onSelect={() => {
                       onChange(nodeValue)
-                      setOpenMenuKey(null)
                       toast('已提取为根节点（可撤销）')
                     }}
                   >
                     <Icon name="extract" size={13} />
                     <span>提取为根</span>
-                  </button>
+                  </GlassDropdownMenuItem>
                 )}
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="pd-node-menu-item"
-                  onClick={() => {
-                    onChange(wrapAtPath(value, path, 'object'))
-                    setOpenMenuKey(null)
-                  }}
+                <GlassDropdownMenuItem
+                  className="h-8 gap-2 px-3 text-[13px]"
+                  onSelect={() => onChange(wrapAtPath(value, path, 'object'))}
                 >
                   <Icon name="braces" size={13} />
                   <span>包裹为对象 {'{}'}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="pd-node-menu-item"
-                  onClick={() => {
-                    onChange(wrapAtPath(value, path, 'array'))
-                    setOpenMenuKey(null)
-                  }}
+                </GlassDropdownMenuItem>
+                <GlassDropdownMenuItem
+                  className="h-8 gap-2 px-3 text-[13px]"
+                  onSelect={() => onChange(wrapAtPath(value, path, 'array'))}
                 >
                   <Icon name="code" size={13} />
                   <span>包裹为数组 {'[]'}</span>
-                </button>
+                </GlassDropdownMenuItem>
 
-                <div className="pd-node-menu-sep" />
+                <GlassDropdownMenuSeparator />
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="pd-node-menu-item"
-                  onClick={() => copyPath(path)}
+                <GlassDropdownMenuItem
+                  className="h-8 gap-2 px-3 text-[13px]"
+                  onSelect={() => copyPath(path)}
                 >
                   <Icon name="path" size={13} />
                   <span>复制路径</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="pd-node-menu-item"
-                  onClick={() => copyValue(nodeValue, pKey)}
+                </GlassDropdownMenuItem>
+                <GlassDropdownMenuItem
+                  className="h-8 gap-2 px-3 text-[13px]"
+                  onSelect={() => copyValue(nodeValue, pKey)}
                 >
                   <Icon name="copy" size={13} />
                   <span>复制值</span>
-                </button>
+                </GlassDropdownMenuItem>
 
                 {!isRoot && (
                   <>
-                    <div className="pd-node-menu-sep" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="pd-node-menu-item is-danger"
-                      onClick={() => {
-                        onChange(deleteAtPath(value, path))
-                        setOpenMenuKey(null)
-                      }}
+                    <GlassDropdownMenuSeparator />
+                    <GlassDropdownMenuItem
+                      destructive
+                      className="h-8 gap-2 px-3 text-[13px]"
+                      onSelect={() => onChange(deleteAtPath(value, path))}
                     >
                       <Icon name="trash" size={13} />
                       <span>删除</span>
-                    </button>
+                    </GlassDropdownMenuItem>
                   </>
                 )}
-              </div>
-            )}
+              </GlassDropdownMenuContent>
+            </GlassDropdownMenu>
           </div>
         </div>
 
@@ -855,43 +861,32 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   return (
     <div className="pd-tree-panel">
       <div className="pd-tree-bar">
-        <div className="pd-search-wrap">
-          <Icon name="search" size={14} className="pd-search-icon" />
-          <input
-            type="search"
-            className="pd-search-input"
+        <div className="pd-tree-search-group">
+          <GlassInput
+            size="sm"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onValueChange={setSearch}
+            start={<Icon name="search" size={14} />}
             placeholder="搜索键名或值…"
+            clearLabel="清空搜索"
             aria-label="搜索树节点"
+            className="w-64 max-w-full"
           />
           {searchMatches && (
-            <span className="pd-search-count">{searchMatches.matches.size} 处</span>
+            <span className="pd-tree-search-count pd-tabular">{searchMatches.matches.size} 处</span>
           )}
         </div>
 
-        <div className="pd-tree-bar-actions">
-          <button
-            type="button"
-            className="pd-btn-ghost"
-            onClick={expandAll}
-            title="全部展开"
-            aria-label="全部展开"
-          >
+        <GlassButtonGroup size="sm" material="clear" aria-label="展开与折叠">
+          <GlassButtonGroupItem title="全部展开" aria-label="全部展开" onClick={expandAll}>
             <Icon name="unfoldAll" size={14} />
             <span className="pd-hide-xs">展开</span>
-          </button>
-          <button
-            type="button"
-            className="pd-btn-ghost"
-            onClick={collapseAll}
-            title="全部折叠"
-            aria-label="全部折叠"
-          >
+          </GlassButtonGroupItem>
+          <GlassButtonGroupItem title="全部折叠" aria-label="全部折叠" onClick={collapseAll}>
             <Icon name="foldAll" size={14} />
             <span className="pd-hide-xs">折叠</span>
-          </button>
-        </div>
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>
 
       <div className="pd-tree-scroll" role="tree" aria-label="JSON 树形视图">
@@ -905,46 +900,5 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
         <span className="pd-tree-hint">点击键/值直接编辑 · 点 ⋯ 更多操作</span>
       </div>
     </div>
-  )
-}
-
-function InlineInput({
-  value,
-  onChange,
-  onCommit,
-  onCancel,
-  ariaLabel,
-  className,
-}: {
-  value: string
-  onChange: (next: string) => void
-  onCommit: () => void
-  onCancel: () => void
-  ariaLabel: string
-  className?: string
-}) {
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    ref.current?.focus()
-    ref.current?.select()
-  }, [])
-  return (
-    <input
-      ref={ref}
-      className={className}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          onCommit()
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          onCancel()
-        }
-      }}
-      aria-label={ariaLabel}
-      spellCheck={false}
-    />
   )
 }

@@ -6,6 +6,7 @@ import {
   GlassButtonGroupItem,
   GlassTabs,
 } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
 import { useCopy } from '../../lib/useCopy'
@@ -218,7 +219,8 @@ export default function JsonEditorTool() {
             options={VIEW_OPTIONS}
             value={view}
             onValueChange={setView}
-            highlightClassName="bg-white/95 dark:bg-white/18"
+            className="pd-glass-track"
+            highlightClassName="bg-white/95 shadow-sm dark:bg-white/20"
           />
 
           <GlassButtonGroup size="sm" material="clear" aria-label="格式化与转换">
@@ -337,13 +339,16 @@ export default function JsonEditorTool() {
           <div className="pd-transform-bar">
             <div className="pd-transform-head">
               <span className="pd-transform-label">筛选 / 转换（JS 表达式，变量为 data）</span>
-              <input
-                className="pd-input pd-input-sm pd-mono pd-transform-input"
+              <GlassInput
+                size="sm"
                 value={transformExpr}
-                onChange={(event) => setTransformExpr(event.target.value)}
-                placeholder="例如：data.items.filter(x => x.active)"
+                onValueChange={setTransformExpr}
+                placeholder="例如：data.endpoints.filter(x => x.enabled)"
+                clearLabel="清空表达式"
                 aria-label="JSON 转换表达式"
                 spellCheck={false}
+                className="pd-transform-input"
+                inputClassName="font-mono text-[12.5px]"
               />
               <GlassButton
                 size="sm"
@@ -362,7 +367,8 @@ export default function JsonEditorTool() {
               </GlassButton>
               <GlassButton
                 size="sm"
-                material="clear"
+                material="tinted"
+                className="pd-neutral-glass-btn"
                 aria-label="关闭转换栏"
                 onClick={() => setTransformOpen(false)}
               >

@@ -1,33 +1,23 @@
-/**
- * 旧版本首次访问时写入 localStorage 的示例。现在不再自动载入，
- * 仅用于识别并清除已经存在的老副本。
- */
 export const SAMPLE_LEFT = JSON.stringify(
   {
-    datasetID: 'entire_employment',
-    version: 12,
-    measures: [
-      {
-        uniqKey: 'measure_onboard_cnt_month_begin',
-        alias: '期初在职人数',
-        aggFunc: 'countIf',
-        nodeDataType: 'int',
-        format: { numFormatType: 'digit', precision: 0 },
-      },
-      {
-        uniqKey: 'measure_leave_rate',
-        alias: '月度离职率',
-        aggFunc: 'ratio',
-        nodeDataType: 'float',
-        format: { numFormatType: 'percent', precision: 2 },
-      },
+    app: 'Plasticine Workspace',
+    version: '2.4.0',
+    updatedAt: 1764518400000,
+    features: {
+      darkMode: true,
+      autoSave: true,
+      maxHistory: 50,
+    },
+    endpoints: [
+      { id: 'api-core', host: 'api.example.com', timeoutMs: 3000, enabled: true },
+      { id: 'api-cdn', host: 'cdn.example.com', timeoutMs: 1500, enabled: true },
+      { id: 'api-beta', host: 'beta.example.com', timeoutMs: 5000, enabled: false },
     ],
-    filters: [
-      { fieldID: 'data_date', op: 'eq', timeGranularity: 'month', value: '2026-09' },
-      { fieldID: 'employee_type', op: 'in', values: ['正式', '实习'] },
-    ],
-    display: { theme: 'light', showTotal: true, pageSize: 50 },
-    drillMeasure: null,
+    maintainer: {
+      name: 'Alex Chen',
+      role: 'Frontend Engineer',
+      tags: ['typescript', 'react', 'design-system'],
+    },
   },
   null,
   2,
@@ -35,30 +25,25 @@ export const SAMPLE_LEFT = JSON.stringify(
 
 export const SAMPLE_RIGHT = JSON.stringify(
   {
-    datasetID: 'entire_employment',
-    version: 13,
-    measures: [
-      {
-        uniqKey: 'measure_onboard_cnt_month_begin',
-        alias: '期初在职人数',
-        aggFunc: 'countIf',
-        nodeDataType: 'int',
-        format: { numFormatType: 'digit', precision: 0 },
-      },
-      {
-        uniqKey: 'measure_leave_rate',
-        alias: '月度主动离职率',
-        aggFunc: 'ratio',
-        nodeDataType: 'float',
-        format: { numFormatType: 'percent', precision: 1 },
-      },
+    app: 'Plasticine Workspace',
+    version: '2.5.0',
+    updatedAt: 1767225600000,
+    features: {
+      darkMode: true,
+      autoSave: false,
+      maxHistory: 100,
+      shortcuts: true,
+    },
+    endpoints: [
+      { id: 'api-core', host: 'api.example.com', timeoutMs: 2500, enabled: true },
+      { id: 'api-cdn', host: 'cdn.example.com', timeoutMs: 1500, enabled: true },
+      { id: 'api-edge', host: 'edge.example.com', timeoutMs: 1200, enabled: true },
     ],
-    filters: [
-      { fieldID: 'data_date', op: 'eq', timeGranularity: 'month', value: '2026-10' },
-      { fieldID: 'employee_type', op: 'in', values: ['正式', '实习'] },
-    ],
-    display: { theme: 'light', showTotal: true, pageSize: 100, freezeHeader: true },
-    drillMeasure: null,
+    maintainer: {
+      name: 'Alex Chen',
+      role: 'Staff Engineer',
+      tags: ['typescript', 'react', 'webgl'],
+    },
   },
   null,
   2,

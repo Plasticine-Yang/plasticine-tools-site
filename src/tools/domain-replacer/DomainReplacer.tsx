@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GlassButton } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
+import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
 import { useCopy } from '../../lib/useCopy'
@@ -314,22 +317,27 @@ export default function DomainReplacer(_props: ToolProps) {
               addProfile()
             }}
           >
-            <input
-              className="pd-input"
+            <GlassInput
+              size="sm"
               value={aliasDraft}
-              onChange={(event) => setAliasDraft(event.target.value)}
+              onValueChange={setAliasDraft}
               placeholder="别名（可选，如 测试）"
+              clearLabel="清空别名"
               aria-label="域名别名"
               spellCheck={false}
+              className="w-full"
             />
             <div className="dr-add-row">
-              <input
-                className="pd-input pd-mono"
+              <GlassInput
+                size="sm"
                 value={domainDraft}
-                onChange={(event) => setDomainDraft(event.target.value)}
+                onValueChange={setDomainDraft}
                 placeholder="域名，如 test.example.com"
+                clearLabel="清空域名"
                 aria-label="目标域名"
                 spellCheck={false}
+                className="min-w-0 flex-1"
+                inputClassName="font-mono text-[12.5px]"
               />
               <GlassButton
                 type="submit"
@@ -358,28 +366,33 @@ export default function DomainReplacer(_props: ToolProps) {
                 if (isEditing) {
                   return (
                     <li key={profile.id} className="dr-domain-item is-editing">
-                      <input
-                        className="pd-input pd-input-sm"
+                      <GlassInput
+                        size="sm"
                         value={editAlias}
-                        onChange={(event) => setEditAlias(event.target.value)}
+                        onValueChange={setEditAlias}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') commitEdit()
                           if (event.key === 'Escape') setEditingId(null)
                         }}
                         placeholder="别名（可选）"
+                        clearLabel="清空别名"
                         aria-label="编辑别名"
+                        className="w-full"
                         autoFocus
                       />
-                      <input
-                        className="pd-input pd-input-sm pd-mono"
+                      <GlassInput
+                        size="sm"
                         value={editDomain}
-                        onChange={(event) => setEditDomain(event.target.value)}
+                        onValueChange={setEditDomain}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') commitEdit()
                           if (event.key === 'Escape') setEditingId(null)
                         }}
                         placeholder="目标域名"
+                        clearLabel="清空域名"
                         aria-label="编辑域名"
+                        className="w-full"
+                        inputClassName="font-mono text-[12.5px]"
                       />
                       <div className="dr-edit-actions">
                         <GlassButton
@@ -390,7 +403,12 @@ export default function DomainReplacer(_props: ToolProps) {
                         >
                           保存
                         </GlassButton>
-                        <GlassButton size="sm" material="clear" onClick={() => setEditingId(null)}>
+                        <GlassButton
+                          size="sm"
+                          material="tinted"
+                          className="pd-neutral-glass-btn"
+                          onClick={() => setEditingId(null)}
+                        >
                           取消
                         </GlassButton>
                       </div>
@@ -403,18 +421,22 @@ export default function DomainReplacer(_props: ToolProps) {
                     key={profile.id}
                     className={`dr-domain-item${profile.enabled ? ' is-enabled' : ''}`}
                   >
-                    <label className="dr-domain-check">
-                      <input
-                        type="checkbox"
+                    <div className="dr-domain-check">
+                      <Checkbox
+                        size="sm"
+                        label=""
                         checked={profile.enabled}
                         onChange={() => toggleProfile(profile.id)}
-                        aria-label={`启用 ${profile.alias || profile.domain}`}
                       />
-                      <span className="dr-domain-info">
+                      <button
+                        type="button"
+                        className="dr-domain-info"
+                        onClick={() => toggleProfile(profile.id)}
+                      >
                         <span className="dr-domain-alias">{profile.alias || profile.domain}</span>
                         {profile.alias && <span className="dr-domain-host">{profile.domain}</span>}
-                      </span>
-                    </label>
+                      </button>
+                    </div>
 
                     <div className="dr-domain-actions">
                       {profiles.length > 1 && (
@@ -453,14 +475,14 @@ export default function DomainReplacer(_props: ToolProps) {
           )}
 
           <div className="dr-panel-foot">
-            <label className="pd-check">
-              <input
-                type="checkbox"
-                checked={keepScheme}
-                onChange={(event) => setKeepScheme(event.target.checked)}
-              />
-              <span>保留原链接协议（关闭则统一使用 http）</span>
-            </label>
+            <Switch
+              size="sm"
+              label="保留原链接协议"
+              description="关闭后统一使用 http"
+              labelSide="left"
+              checked={keepScheme}
+              onChange={setKeepScheme}
+            />
           </div>
         </section>
       </aside>

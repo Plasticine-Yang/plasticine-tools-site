@@ -67,7 +67,8 @@ export default function App() {
               options={navOptions}
               value={active.id}
               onValueChange={selectTool}
-              highlightClassName="bg-white/95 dark:bg-white/18"
+              className="pd-glass-track"
+              highlightClassName="bg-white/95 shadow-sm dark:bg-white/20"
             />
           </div>
 

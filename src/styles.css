@@ -161,6 +161,36 @@ button {
   color: var(--pd-color-accent-ink);
 }
 
+.pd-neutral-glass-btn {
+  background: color-mix(in oklch, var(--pd-color-surface-raised) 88%, transparent);
+  color: var(--pd-color-ink);
+}
+
+[data-theme="dark"] .pd-neutral-glass-btn {
+  background: color-mix(in oklch, var(--pd-color-surface-raised) 90%, transparent);
+  color: var(--pd-color-ink);
+}
+
+/* Unified Liquid Glass track for all GlassTabs (matches GlassButtonGroup optics) */
+.pd-glass-track {
+  background: color-mix(in oklch, var(--pd-color-surface-raised) 56%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid color-mix(in oklch, var(--pd-color-surface-raised) 76%, var(--pd-color-border));
+  box-shadow:
+    0 1px 0 0 color-mix(in oklch, var(--pd-color-surface-raised) 90%, transparent) inset,
+    0 6px 18px -8px color-mix(in oklch, var(--pd-color-ink) 18%, transparent),
+    0 1px 3px 0 color-mix(in oklch, var(--pd-color-ink) 6%, transparent);
+}
+
+[data-theme="dark"] .pd-glass-track {
+  background: color-mix(in oklch, var(--pd-color-surface-raised) 62%, transparent) !important;
+  border-color: color-mix(in oklch, var(--pd-color-ink) 14%, transparent);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklch, var(--pd-color-ink) 12%, transparent) inset,
+    0 8px 20px -8px color-mix(in oklch, var(--pd-color-bg) 75%, transparent);
+}
+
 /* --------------------------------------------------------------------------
  * App Shell & Minimal Topbar
  * -------------------------------------------------------------------------- */
@@ -598,51 +628,18 @@ button {
   background: color-mix(in oklch, var(--pd-color-surface) 50%, transparent);
 }
 
-.pd-search-wrap {
-  position: relative;
-  flex: 1 1 auto;
-  max-width: 280px;
-  display: flex;
-  align-items: center;
-}
-
-.pd-search-icon {
-  position: absolute;
-  left: 8px;
-  color: var(--pd-color-ink-muted);
-  pointer-events: none;
-}
-
-.pd-search-input {
-  width: 100%;
-  height: 28px;
-  padding: 0 54px 0 28px;
-  border: 1px solid var(--pd-color-border);
-  border-radius: var(--pd-radius-sm);
-  background: color-mix(in oklch, var(--pd-color-surface-raised) 82%, transparent);
-  color: var(--pd-color-ink);
-  font-size: 12.5px;
-}
-
-.pd-search-input:focus-visible {
-  border-color: var(--pd-color-accent);
-  outline: 2px solid color-mix(in oklch, var(--pd-color-accent) 28%, transparent);
-  outline-offset: 0;
-}
-
-.pd-search-count {
-  position: absolute;
-  right: 8px;
-  font-size: 11.5px;
-  color: var(--pd-color-ink-muted);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-.pd-tree-bar-actions {
+.pd-tree-search-group {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pd-tree-search-count {
+  font-size: 12px;
+  color: var(--pd-color-ink-muted);
+  white-space: nowrap;
 }
 
 .pd-tree-scroll {
@@ -1767,21 +1764,17 @@ button {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  cursor: pointer;
-}
-
-.dr-domain-check input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  margin: 2px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--pd-color-accent);
+  align-items: center;
+  gap: 8px;
 }
 
 .dr-domain-info {
   min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
   display: flex;
   flex-direction: column;
   gap: 1px;

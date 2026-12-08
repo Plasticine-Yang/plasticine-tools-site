@@ -1,35 +1,20 @@
-/**
- * 旧版本首次访问时写入 localStorage 的示例。现在不再自动载入，
- * 仅用于识别并清除已经存在的老副本。
- */
 export const DIFF_SAMPLE_LEFT = JSON.stringify(
   {
-    datasetID: 'entire_employment',
-    version: 12,
-    owner: { name: '杨文锋', team: 'CoreHR' },
-    measures: [
-      {
-        uniqKey: 'measure_onboard_cnt_month_begin',
-        alias: '期初在职人数',
-        aggFunc: 'countIf',
-        format: { numFormatType: 'digit', precision: 0 },
-      },
-      {
-        uniqKey: 'measure_leave_rate',
-        alias: '月度离职率',
-        aggFunc: 'ratio',
-        format: { numFormatType: 'percent', precision: 2 },
-      },
-      {
-        uniqKey: 'measure_headcount_avg',
-        alias: '平均在职人数',
-        aggFunc: 'avg',
-        format: { numFormatType: 'digit', precision: 1 },
-      },
+    service: 'notification-gateway',
+    env: 'staging',
+    replicas: 2,
+    timeoutMs: 3000,
+    retry: {
+      enabled: true,
+      maxAttempts: 3,
+      backoffMs: 500,
+    },
+    channels: [
+      { id: 'email', provider: 'ses', rateLimit: 120, active: true },
+      { id: 'sms', provider: 'twilio', rateLimit: 60, active: true },
+      { id: 'webhook', provider: 'internal', rateLimit: 300, active: false },
     ],
-    tags: ['人力', '月报', '在职'],
-    display: { theme: 'light', showTotal: true, pageSize: 50 },
-    drillMeasure: null,
+    tags: ['v1', 'core', 'alerts'],
   },
   null,
   2,
@@ -37,32 +22,22 @@ export const DIFF_SAMPLE_LEFT = JSON.stringify(
 
 export const DIFF_SAMPLE_RIGHT = JSON.stringify(
   {
-    version: 13,
-    datasetID: 'entire_employment',
-    measures: [
-      {
-        alias: '月度主动离职率',
-        uniqKey: 'measure_leave_rate',
-        aggFunc: 'ratio',
-        format: { precision: 1, numFormatType: 'percent' },
-      },
-      {
-        uniqKey: 'measure_onboard_cnt_month_begin',
-        alias: '期初在职人数',
-        aggFunc: 'countIf',
-        format: { numFormatType: 'digit', precision: 0 },
-      },
-      {
-        uniqKey: 'measure_transfer_cnt',
-        alias: '调动人数',
-        aggFunc: 'count',
-        format: { numFormatType: 'digit', precision: 0 },
-      },
+    service: 'notification-gateway',
+    env: 'production',
+    replicas: 4,
+    timeoutMs: 2500,
+    retry: {
+      enabled: true,
+      maxAttempts: 5,
+      backoffMs: 500,
+      jitter: true,
+    },
+    channels: [
+      { id: 'sms', provider: 'twilio', rateLimit: 80, active: true },
+      { id: 'email', provider: 'ses', rateLimit: 120, active: true },
+      { id: 'push', provider: 'apns', rateLimit: 500, active: true },
     ],
-    owner: { team: 'CoreHR', name: '杨文锋' },
-    tags: ['月报', '人力', '在职'],
-    display: { pageSize: '50', showTotal: true, theme: 'light', freezeHeader: true },
-    drillMeasure: null,
+    tags: ['v2', 'core', 'alerts'],
   },
   null,
   2,

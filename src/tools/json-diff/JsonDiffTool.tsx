@@ -5,6 +5,8 @@ import {
   GlassButtonGroupItem,
   GlassTabs,
 } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import Icon from '../../components/Icon'
 import { useLocalStorage } from '../../lib/useLocalStorage'
@@ -481,44 +483,44 @@ export default function JsonDiffTool() {
               options={ARRAY_OPTIONS}
               value={options.arrayMode}
               onValueChange={(arrayMode) => setOptions({ ...options, arrayMode })}
-              highlightClassName="bg-white/95 dark:bg-white/18"
+              className="pd-glass-track"
+              highlightClassName="bg-white/95 shadow-sm dark:bg-white/20"
             />
 
             {options.arrayMode === 'key' && (
-              <input
-                className="pd-input pd-input-sm dd-key-input"
+              <GlassInput
+                size="sm"
                 value={keyDraft}
-                onChange={(event) => {
-                  setKeyDraft(event.target.value)
-                  if (event.target.value === '') commitKeys('')
+                onValueChange={(next) => {
+                  setKeyDraft(next)
+                  if (next === '') commitKeys('')
                 }}
                 onBlur={() => commitKeys()}
                 onKeyDown={(event) => event.key === 'Enter' && commitKeys()}
                 placeholder={
                   result?.matchedKeys.length ? `自动：${result.matchedKeys.join(', ')}` : '配对字段（默认自动）'
                 }
+                clearLabel="清空配对字段"
                 aria-label="用于配对数组项的字段，多个用逗号分隔"
                 spellCheck={false}
+                className="w-48"
+                inputClassName="font-mono text-[12px]"
               />
             )}
 
-            <label className="pd-check">
-              <input
-                type="checkbox"
-                checked={options.loose}
-                onChange={(event) => setOptions({ ...options, loose: event.target.checked })}
-              />
-              <span>1 与 &quot;1&quot; 视为相同</span>
-            </label>
+            <Checkbox
+              size="sm"
+              label='1 与 "1" 视为相同'
+              checked={options.loose}
+              onChange={(loose) => setOptions({ ...options, loose })}
+            />
 
-            <label className="pd-check">
-              <input
-                type="checkbox"
-                checked={onlyDiff}
-                onChange={(event) => setOnlyDiff(event.target.checked)}
-              />
-              <span>折叠相同</span>
-            </label>
+            <Checkbox
+              size="sm"
+              label="折叠相同"
+              checked={onlyDiff}
+              onChange={setOnlyDiff}
+            />
           </div>
 
           <div className="dd-nav">
