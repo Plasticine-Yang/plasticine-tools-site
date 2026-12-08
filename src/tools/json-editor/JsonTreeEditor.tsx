@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react'
 import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '@ui-sdk/react/menu'
+import {
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -8,7 +15,6 @@ import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
-  GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
@@ -180,6 +186,7 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<EditingState>(null)
   const [selectedPath, setSelectedPath] = useState<PathSegment[]>([])
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null)
   const { copy } = useCopy()
 
   const searchMatches = useMemo(() => {
@@ -410,6 +417,7 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     const isRoot = path.length === 0
     const parentPath = path.slice(0, -1)
     const isSelected = pathToKey(selectedPath) === pKey
+    const isMenuOpen = openMenuKey === pKey
     const timestamp = !isContainer ? detectTimestamp(nodeValue) : null
 
     const isEditingKey = editing?.kind === 'key' && editing.pathKey === pKey
@@ -440,7 +448,7 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
           )}
 
         <div
-          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}`}
+          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}`}
           style={{ paddingLeft: `${depth * 18 + 8}px` }}
           onClick={() => setSelectedPath(path)}
         >
@@ -627,176 +635,195 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
               </button>
             )}
 
-            <GlassDropdownMenu tempo="quick">
-              <GlassDropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="pd-tree-action"
-                  title="更多节点操作"
-                  aria-label="更多节点操作"
-                >
-                  <Icon name="more" size={14} />
-                </button>
-              </GlassDropdownMenuTrigger>
-              <GlassDropdownMenuContent align="end" className="min-w-44 text-[13px]">
-                {isContainer && (
-                  <GlassDropdownMenuItem
-                    className="h-8 gap-2 px-3 text-[13px]"
-                    onSelect={() => startAddChild(path, Array.isArray(nodeValue), pKey)}
+            <Menu
+              open={isMenuOpen}
+              onOpenChange={(nextOpen) => setOpenMenuKey(nextOpen ? pKey : null)}
+            >
+              <MenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className="pd-tree-action"
+                    title="更多节点操作"
+                    aria-label="更多节点操作"
                   >
-                    <Icon name="plus" size={13} />
-                    <span>{Array.isArray(nodeValue) ? '添加数组项' : '添加子字段'}</span>
-                  </GlassDropdownMenuItem>
-                )}
-
-                {!isRoot && (
-                  <>
-                    <GlassDropdownMenuItem
-                      className="h-8 gap-2 px-3 text-[13px]"
-                      onSelect={() => startInsertSibling(path, 'before', parentIsArray, pKey)}
+                    <Icon name="more" size={14} />
+                  </button>
+                }
+              />
+              <MenuContent
+                align="end"
+                sideOffset={6}
+                collisionPadding={12}
+                className="pd-node-menu"
+              >
+                <div className="pd-node-menu-list">
+                  {isContainer && (
+                    <MenuItem
+                      className="pd-node-menu-item"
+                      onSelect={() => startAddChild(path, Array.isArray(nodeValue), pKey)}
                     >
                       <Icon name="plus" size={13} />
-                      <span>在上方插入</span>
-                    </GlassDropdownMenuItem>
-                    <GlassDropdownMenuItem
-                      className="h-8 gap-2 px-3 text-[13px]"
-                      onSelect={() => startInsertSibling(path, 'after', parentIsArray, pKey)}
+                      <span>{Array.isArray(nodeValue) ? '添加数组项' : '添加子字段'}</span>
+                    </MenuItem>
+                  )}
+
+                  {!isRoot && (
+                    <>
+                      <MenuItem
+                        className="pd-node-menu-item"
+                        onSelect={() => startInsertSibling(path, 'before', parentIsArray, pKey)}
+                      >
+                        <Icon name="plus" size={13} />
+                        <span>在上方插入</span>
+                      </MenuItem>
+                      <MenuItem
+                        className="pd-node-menu-item"
+                        onSelect={() => startInsertSibling(path, 'after', parentIsArray, pKey)}
+                      >
+                        <Icon name="plus" size={13} />
+                        <span>在下方插入</span>
+                      </MenuItem>
+                    </>
+                  )}
+
+                  {(isContainer || !isRoot) && <MenuSeparator className="pd-node-menu-sep" />}
+
+                  <div className="pd-node-menu-label">转换类型</div>
+                  <div className="pd-node-menu-types">
+                    {TYPE_OPTIONS.map((opt) => {
+                      const isCurrent = opt.value === type
+                      return (
+                        <MenuItem
+                          key={opt.value}
+                          disabled={isCurrent}
+                          className={`pd-node-type-chip${isCurrent ? ' is-current' : ''}`}
+                          onSelect={() => onChange(setAtPath(value, path, changeNodeType(nodeValue, opt.value)))}
+                        >
+                          {opt.label}
+                        </MenuItem>
+                      )
+                    })}
+                  </div>
+
+                  <MenuSeparator className="pd-node-menu-sep" />
+
+                  {isContainer && (
+                    <>
+                      <MenuItem
+                        className="pd-node-menu-item"
+                        onSelect={() => {
+                          onChange(sortContainerAtPath(value, path, 'asc'))
+                          toast('已升序排列子节点')
+                        }}
+                      >
+                        <Icon name="sort" size={13} />
+                        <span>子节点升序</span>
+                      </MenuItem>
+                      <MenuItem
+                        className="pd-node-menu-item"
+                        onSelect={() => {
+                          onChange(sortContainerAtPath(value, path, 'desc'))
+                          toast('已降序排列子节点')
+                        }}
+                      >
+                        <Icon name="sort" size={13} />
+                        <span>子节点降序</span>
+                      </MenuItem>
+                    </>
+                  )}
+
+                  {!isRoot && siblingIndex > 0 && (
+                    <MenuItem
+                      className="pd-node-menu-item"
+                      onSelect={() => onChange(moveNodeAtPath(value, path, 'up'))}
                     >
-                      <Icon name="plus" size={13} />
-                      <span>在下方插入</span>
-                    </GlassDropdownMenuItem>
-                  </>
-                )}
+                      <Icon name="arrowUp" size={13} />
+                      <span>上移</span>
+                    </MenuItem>
+                  )}
 
-                <GlassDropdownMenuSeparator />
+                  {!isRoot && siblingIndex < siblingCount - 1 && (
+                    <MenuItem
+                      className="pd-node-menu-item"
+                      onSelect={() => onChange(moveNodeAtPath(value, path, 'down'))}
+                    >
+                      <Icon name="arrowDown" size={13} />
+                      <span>下移</span>
+                    </MenuItem>
+                  )}
 
-                {TYPE_OPTIONS.filter((opt) => opt.value !== type).map((opt) => (
-                  <GlassDropdownMenuItem
-                    key={opt.value}
-                    className="h-7 gap-2 px-3 font-mono text-[12px]"
-                    onSelect={() => onChange(setAtPath(value, path, changeNodeType(nodeValue, opt.value)))}
-                  >
-                    <span>转为 {opt.label}</span>
-                  </GlassDropdownMenuItem>
-                ))}
+                  {!isRoot && (
+                    <MenuItem
+                      className="pd-node-menu-item"
+                      onSelect={() => onChange(duplicateAtPath(value, path))}
+                    >
+                      <Icon name="duplicate" size={13} />
+                      <span>复制节点</span>
+                    </MenuItem>
+                  )}
 
-                <GlassDropdownMenuSeparator />
-
-                {isContainer && (
-                  <>
-                    <GlassDropdownMenuItem
-                      className="h-8 gap-2 px-3 text-[13px]"
+                  {!isRoot && (
+                    <MenuItem
+                      className="pd-node-menu-item"
                       onSelect={() => {
-                        onChange(sortContainerAtPath(value, path, 'asc'))
-                        toast('已升序排列子节点')
+                        onChange(nodeValue)
+                        toast('已提取为根节点（可撤销）')
                       }}
                     >
-                      <Icon name="sort" size={13} />
-                      <span>子节点升序</span>
-                    </GlassDropdownMenuItem>
-                    <GlassDropdownMenuItem
-                      className="h-8 gap-2 px-3 text-[13px]"
-                      onSelect={() => {
-                        onChange(sortContainerAtPath(value, path, 'desc'))
-                        toast('已降序排列子节点')
-                      }}
-                    >
-                      <Icon name="sort" size={13} />
-                      <span>子节点降序</span>
-                    </GlassDropdownMenuItem>
-                  </>
-                )}
+                      <Icon name="extract" size={13} />
+                      <span>提取为根</span>
+                    </MenuItem>
+                  )}
 
-                {!isRoot && siblingIndex > 0 && (
-                  <GlassDropdownMenuItem
-                    className="h-8 gap-2 px-3 text-[13px]"
-                    onSelect={() => onChange(moveNodeAtPath(value, path, 'up'))}
+                  <MenuItem
+                    className="pd-node-menu-item"
+                    onSelect={() => onChange(wrapAtPath(value, path, 'object'))}
                   >
-                    <Icon name="arrowUp" size={13} />
-                    <span>上移</span>
-                  </GlassDropdownMenuItem>
-                )}
-
-                {!isRoot && siblingIndex < siblingCount - 1 && (
-                  <GlassDropdownMenuItem
-                    className="h-8 gap-2 px-3 text-[13px]"
-                    onSelect={() => onChange(moveNodeAtPath(value, path, 'down'))}
+                    <Icon name="braces" size={13} />
+                    <span>包裹为对象 {'{}'}</span>
+                  </MenuItem>
+                  <MenuItem
+                    className="pd-node-menu-item"
+                    onSelect={() => onChange(wrapAtPath(value, path, 'array'))}
                   >
-                    <Icon name="arrowDown" size={13} />
-                    <span>下移</span>
-                  </GlassDropdownMenuItem>
-                )}
+                    <Icon name="code" size={13} />
+                    <span>包裹为数组 {'[]'}</span>
+                  </MenuItem>
 
-                {!isRoot && (
-                  <GlassDropdownMenuItem
-                    className="h-8 gap-2 px-3 text-[13px]"
-                    onSelect={() => onChange(duplicateAtPath(value, path))}
+                  <MenuSeparator className="pd-node-menu-sep" />
+
+                  <MenuItem
+                    className="pd-node-menu-item"
+                    onSelect={() => copyPath(path)}
                   >
-                    <Icon name="duplicate" size={13} />
-                    <span>复制节点</span>
-                  </GlassDropdownMenuItem>
-                )}
-
-                {!isRoot && (
-                  <GlassDropdownMenuItem
-                    className="h-8 gap-2 px-3 text-[13px]"
-                    onSelect={() => {
-                      onChange(nodeValue)
-                      toast('已提取为根节点（可撤销）')
-                    }}
+                    <Icon name="path" size={13} />
+                    <span>复制路径</span>
+                  </MenuItem>
+                  <MenuItem
+                    className="pd-node-menu-item"
+                    onSelect={() => copyValue(nodeValue, pKey)}
                   >
-                    <Icon name="extract" size={13} />
-                    <span>提取为根</span>
-                  </GlassDropdownMenuItem>
-                )}
+                    <Icon name="copy" size={13} />
+                    <span>复制值</span>
+                  </MenuItem>
 
-                <GlassDropdownMenuItem
-                  className="h-8 gap-2 px-3 text-[13px]"
-                  onSelect={() => onChange(wrapAtPath(value, path, 'object'))}
-                >
-                  <Icon name="braces" size={13} />
-                  <span>包裹为对象 {'{}'}</span>
-                </GlassDropdownMenuItem>
-                <GlassDropdownMenuItem
-                  className="h-8 gap-2 px-3 text-[13px]"
-                  onSelect={() => onChange(wrapAtPath(value, path, 'array'))}
-                >
-                  <Icon name="code" size={13} />
-                  <span>包裹为数组 {'[]'}</span>
-                </GlassDropdownMenuItem>
-
-                <GlassDropdownMenuSeparator />
-
-                <GlassDropdownMenuItem
-                  className="h-8 gap-2 px-3 text-[13px]"
-                  onSelect={() => copyPath(path)}
-                >
-                  <Icon name="path" size={13} />
-                  <span>复制路径</span>
-                </GlassDropdownMenuItem>
-                <GlassDropdownMenuItem
-                  className="h-8 gap-2 px-3 text-[13px]"
-                  onSelect={() => copyValue(nodeValue, pKey)}
-                >
-                  <Icon name="copy" size={13} />
-                  <span>复制值</span>
-                </GlassDropdownMenuItem>
-
-                {!isRoot && (
-                  <>
-                    <GlassDropdownMenuSeparator />
-                    <GlassDropdownMenuItem
-                      destructive
-                      className="h-8 gap-2 px-3 text-[13px]"
-                      onSelect={() => onChange(deleteAtPath(value, path))}
-                    >
-                      <Icon name="trash" size={13} />
-                      <span>删除</span>
-                    </GlassDropdownMenuItem>
-                  </>
-                )}
-              </GlassDropdownMenuContent>
-            </GlassDropdownMenu>
+                  {!isRoot && (
+                    <>
+                      <MenuSeparator className="pd-node-menu-sep" />
+                      <MenuItem
+                        destructive
+                        className="pd-node-menu-item is-danger"
+                        onSelect={() => onChange(deleteAtPath(value, path))}
+                      >
+                        <Icon name="trash" size={13} />
+                        <span>删除</span>
+                      </MenuItem>
+                    </>
+                  )}
+                </div>
+              </MenuContent>
+            </Menu>
           </div>
         </div>
 
