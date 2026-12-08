@@ -21,7 +21,14 @@ type ViewMode = 'split' | 'code' | 'tree'
 
 const TEXT_KEY = 'plasticine-tools:json-editor:left-text'
 const LEGACY_SAMPLES = new Set([SAMPLE_LEFT, SAMPLE_RIGHT])
-const MAX_HISTORY = 50
+const MAX_HISTORY_DEFAULT = 50
+const MAX_HISTORY_LARGE = 20
+const LARGE_TEXT_THRESHOLD = 8_000
+const LARGE_HISTORY_THRESHOLD = 150_000
+const MAX_PERSIST_CHARS = 1_500_000
+const PARSE_DEBOUNCE_MS = 220
+const TYPING_COALESCE_MS = 700
+const PERSIST_DEBOUNCE_MS = 900
 
 const VIEW_OPTIONS: { value: ViewMode; label: string; icon: ReactNode }[] = [
   { value: 'split', label: '分栏', icon: <Icon name="split" size={14} /> },
@@ -45,55 +52,151 @@ function readInitialText(): string {
 
 export default function JsonEditorTool() {
   const [view, setView] = useLocalStorage<ViewMode>('json-editor:view-mode', 'split')
-  const [text, setTextState] = useState<string>(readInitialText)
-  const [history, setHistory] = useState<string[]>(() => [readInitialText()])
+  const [initialText] = useState<string>(readInitialText)
+  const [text, setTextState] = useState<string>(initialText)
+  const [syncedText, setSyncedText] = useState<string>(initialText)
+  const [history, setHistory] = useState<string[]>(() => [initialText])
   const [cursor, setCursor] = useState(0)
   const [transformOpen, setTransformOpen] = useState(false)
   const [transformExpr, setTransformExpr] = useState('data')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const cursorRef = useRef(0)
+  const lastHistoryMetaRef = useRef<{ at: number; kind: 'typing' | 'discrete' }>({
+    at: 0,
+    kind: 'discrete',
+  })
+  const parseTimerRef = useRef<number | null>(null)
   const { copy, copiedId } = useCopy()
+
+  cursorRef.current = cursor
+
+  const pushHistory = useCallback((next: string, kind: 'typing' | 'discrete') => {
+    const now = Date.now()
+    const limit = next.length > LARGE_HISTORY_THRESHOLD ? MAX_HISTORY_LARGE : MAX_HISTORY_DEFAULT
+    const shouldCoalesce =
+      kind === 'typing' &&
+      lastHistoryMetaRef.current.kind === 'typing' &&
+      now - lastHistoryMetaRef.current.at < TYPING_COALESCE_MS
+    lastHistoryMetaRef.current = { at: now, kind }
+
+    const currentCursor = cursorRef.current
+    setHistory((prev) => {
+      const sliced = prev.slice(0, currentCursor + 1)
+      if (sliced[sliced.length - 1] === next) return prev
+      if (shouldCoalesce && sliced.length > 1) {
+        const replaced = sliced.slice()
+        replaced[replaced.length - 1] = next
+        return replaced
+      }
+      const appended = [...sliced, next]
+      const trimmed = appended.length > limit ? appended.slice(appended.length - limit) : appended
+      const nextCursor = trimmed.length - 1
+      cursorRef.current = nextCursor
+      setCursor(nextCursor)
+      return trimmed
+    })
+  }, [])
 
   const commitText = useCallback(
     (next: string) => {
+      if (parseTimerRef.current !== null) {
+        window.clearTimeout(parseTimerRef.current)
+        parseTimerRef.current = null
+      }
       setTextState(next)
-      setHistory((prev) => {
-        const sliced = prev.slice(0, cursor + 1)
-        if (sliced[sliced.length - 1] === next) return prev
-        const appended = [...sliced, next]
-        return appended.length > MAX_HISTORY ? appended.slice(appended.length - MAX_HISTORY) : appended
-      })
-      setCursor((prev) => Math.min(prev + 1, MAX_HISTORY - 1))
+      setSyncedText(next)
+      pushHistory(next, 'discrete')
     },
-    [cursor],
+    [pushHistory],
   )
+
+  const handleCodeChange = useCallback(
+    (next: string) => {
+      setTextState(next)
+      pushHistory(next, 'typing')
+
+      if (parseTimerRef.current !== null) {
+        window.clearTimeout(parseTimerRef.current)
+        parseTimerRef.current = null
+      }
+
+      if (next.length <= LARGE_TEXT_THRESHOLD) {
+        setSyncedText(next)
+      } else {
+        parseTimerRef.current = window.setTimeout(() => {
+          parseTimerRef.current = null
+          setSyncedText(next)
+        }, PARSE_DEBOUNCE_MS)
+      }
+    },
+    [pushHistory],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (parseTimerRef.current !== null) window.clearTimeout(parseTimerRef.current)
+    }
+  }, [])
 
   const canUndo = cursor > 0
   const canRedo = cursor < history.length - 1
 
   const undo = useCallback(() => {
     if (!canUndo) return
+    if (parseTimerRef.current !== null) {
+      window.clearTimeout(parseTimerRef.current)
+      parseTimerRef.current = null
+    }
     const nextCursor = cursor - 1
+    const snap = history[nextCursor]
+    cursorRef.current = nextCursor
+    lastHistoryMetaRef.current = { at: 0, kind: 'discrete' }
     setCursor(nextCursor)
-    setTextState(history[nextCursor])
+    setTextState(snap)
+    setSyncedText(snap)
   }, [canUndo, cursor, history])
 
   const redo = useCallback(() => {
     if (!canRedo) return
+    if (parseTimerRef.current !== null) {
+      window.clearTimeout(parseTimerRef.current)
+      parseTimerRef.current = null
+    }
     const nextCursor = cursor + 1
+    const snap = history[nextCursor]
+    cursorRef.current = nextCursor
+    lastHistoryMetaRef.current = { at: 0, kind: 'discrete' }
     setCursor(nextCursor)
-    setTextState(history[nextCursor])
+    setTextState(snap)
+    setSyncedText(snap)
   }, [canRedo, cursor, history])
 
   useEffect(() => {
+    if (syncedText.length > MAX_PERSIST_CHARS) return
+    let idleId: number | null = null
     const timer = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(TEXT_KEY, text)
-      } catch {
-        // ignore storage quota errors
+      const write = () => {
+        try {
+          window.localStorage.setItem(TEXT_KEY, syncedText)
+        } catch {
+          // ignore storage quota errors
+        }
       }
-    }, 350)
-    return () => window.clearTimeout(timer)
-  }, [text])
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void) => number })
+        .requestIdleCallback
+      if (typeof ric === 'function') {
+        idleId = ric(write)
+      } else {
+        write()
+      }
+    }, PERSIST_DEBOUNCE_MS)
+    return () => {
+      window.clearTimeout(timer)
+      const cic = (window as Window & { cancelIdleCallback?: (id: number) => void })
+        .cancelIdleCallback
+      if (idleId !== null && typeof cic === 'function') cic(idleId)
+    }
+  }, [syncedText])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -110,11 +213,12 @@ export default function JsonEditorTool() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [undo, redo])
 
-  const parsed = useMemo(() => parseJson(text), [text])
+  const parsed = useMemo(() => parseJson(syncedText), [syncedText])
   const nodeCount = useMemo(
     () => (parsed.state === 'ok' ? countNodes(parsed.value) : 0),
     [parsed],
   )
+  const byteSize = useMemo(() => formatBytes(syncedText), [syncedText])
 
   const transformPreview = useMemo(() => {
     if (!transformOpen || parsed.state !== 'ok') return null
@@ -386,7 +490,7 @@ export default function JsonEditorTool() {
             <section className="pd-pane" aria-label="JSON 文本编辑">
               <JsonCodeEditor
                 value={text}
-                onChange={commitText}
+                onChange={handleCodeChange}
                 ariaLabel="JSON 文本"
                 error={parsed.state === 'error' ? parsed : null}
               />
@@ -437,7 +541,7 @@ export default function JsonEditorTool() {
           <span className={`pd-status-dot is-${parsed.state}`} aria-hidden="true" />
           <span className="pd-status-text">
             {parsed.state === 'ok'
-              ? `合法 JSON · ${formatBytes(text)} · ${nodeCount} 个节点`
+              ? `合法 JSON · ${byteSize} · ${nodeCount} 个节点`
               : parsed.state === 'error'
                 ? `语法错误${parsed.line ? `（第 ${parsed.line} 行）` : ''}`
                 : '空文档'}

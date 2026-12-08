@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Menu,
@@ -37,11 +37,14 @@ import {
   moveNodeAtPath,
   pathToKey,
   renameKeyAtPath,
+  ROOT_PATH_KEY,
   setAtPath,
   sortContainerAtPath,
   wrapAtPath,
 } from './jsonUtils'
-import type { JsonArray, JsonObject, JsonType, JsonValue, PathSegment } from './jsonUtils'
+import type { JsonType, JsonValue, PathSegment } from './jsonUtils'
+import { collectAllContainerKeys, flattenJsonTree } from './treeFlatten'
+import type { FlatNodeRow, TreeEditingAnchor } from './treeFlatten'
 import { searchJsonTree, splitHighlightSegments } from './treeSearch'
 import type { SearchScope, TreeSearchOptions } from './treeSearch'
 
@@ -88,6 +91,10 @@ type NodeMenuState = {
   nonce: number
 }
 
+const ROW_HEIGHT = 30
+const EDIT_EXTRA_HEIGHT = 14
+const VIRTUAL_OVERSCAN = 18
+
 const TYPE_OPTIONS: { value: JsonType; label: string }[] = [
   { value: 'string', label: 'str' },
   { value: 'number', label: 'num' },
@@ -96,23 +103,6 @@ const TYPE_OPTIONS: { value: JsonType; label: string }[] = [
   { value: 'object', label: '{}' },
   { value: 'array', label: '[]' },
 ]
-
-function collectAllContainerKeys(
-  value: JsonValue,
-  path: PathSegment[] = [],
-  out = new Set<string>(),
-): Set<string> {
-  if (Array.isArray(value)) {
-    out.add(pathToKey(path))
-    value.forEach((item, index) => collectAllContainerKeys(item, [...path, index], out))
-  } else if (value !== null && typeof value === 'object') {
-    out.add(pathToKey(path))
-    for (const [k, v] of Object.entries(value)) {
-      collectAllContainerKeys(v, [...path, k], out)
-    }
-  }
-  return out
-}
 
 const SCOPE_META: Record<SearchScope, { label: string; title: string; next: SearchScope }> = {
   all: { label: '键+值', title: '搜索范围：键名和值（点击切到仅键名）', next: 'key' },
@@ -135,12 +125,9 @@ function renderHighlighted(text: string, matcher: RegExp | null, isActive: boole
   )
 }
 
-function summarizeContainer(value: JsonObject | JsonArray): string {
-  if (Array.isArray(value)) {
-    return value.length === 0 ? '[ ]' : `[ ${value.length} 项 ]`
-  }
-  const keys = Object.keys(value)
-  return keys.length === 0 ? '{ }' : `{ ${keys.length} 键 }`
+function summarizeContainerCount(isArray: boolean, count: number): string {
+  if (isArray) return count === 0 ? '[ ]' : `[ ${count} 项 ]`
+  return count === 0 ? '{ }' : `{ ${count} 键 }`
 }
 
 function GlassMiniPicker<T extends string>({
@@ -182,7 +169,7 @@ function GlassMiniPicker<T extends string>({
   )
 }
 
-export default function JsonTreeEditor({ value, onChange }: Props) {
+function JsonTreeEditor({ value, onChange }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [search, setSearch] = useState('')
   const [searchOpts, setSearchOpts] = useState<TreeSearchOptions>({
@@ -199,20 +186,50 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   const [editing, setEditing] = useState<EditingState>(null)
   const [selectedPath, setSelectedPath] = useState<PathSegment[]>([])
   const [nodeMenu, setNodeMenu] = useState<NodeMenuState | null>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(640)
+
   const treeScrollRef = useRef<HTMLDivElement>(null)
+  const scrollRafRef = useRef<number | null>(null)
   const lastClosedRef = useRef<{ pKey: string; source: 'button' | 'context'; at: number } | null>(null)
   const menuNonceRef = useRef(0)
   const { copy } = useCopy()
 
   const deferredSearch = useDeferredValue(search)
 
-  const openNodeMenu = (
-    next: Omit<NodeMenuState, 'nonce'>,
-  ) => {
+  useEffect(() => {
+    const el = treeScrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const update = () => {
+      const h = el.clientHeight
+      if (h > 0) setViewportHeight(h)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current)
+    }
+  }, [])
+
+  const handleTreeScroll = useCallback(() => {
+    if (scrollRafRef.current !== null) return
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null
+      const top = treeScrollRef.current?.scrollTop ?? 0
+      setScrollTop(top)
+    })
+  }, [])
+
+  const openNodeMenu = useCallback((next: Omit<NodeMenuState, 'nonce'>) => {
     setSelectedPath(next.path)
     menuNonceRef.current += 1
     setNodeMenu({ ...next, nonce: menuNonceRef.current })
-  }
+  }, [])
 
   const searchResult = useMemo(
     () => searchJsonTree(value, deferredSearch, searchOpts),
@@ -223,6 +240,50 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   const safeMatchIdx =
     matchOrder.length > 0 ? ((activeMatchIdx % matchOrder.length) + matchOrder.length) % matchOrder.length : -1
   const activeMatch = safeMatchIdx >= 0 ? matchOrder[safeMatchIdx] : null
+
+  // Anchor changes only when editing target changes, not on draft keystrokes
+  const editingKind = editing?.kind ?? null
+  const editingPathKey = editing?.pathKey ?? ''
+  const editingPos = editing?.kind === 'insert' ? editing.position : null
+  const editingIsArray =
+    editing?.kind === 'add'
+      ? editing.isArray
+      : editing?.kind === 'insert'
+        ? editing.parentIsArray
+        : false
+
+  const editingAnchor = useMemo<TreeEditingAnchor>(() => {
+    if (!editingKind) return null
+    if (editingKind === 'key' || editingKind === 'value') {
+      return { kind: editingKind, pathKey: editingPathKey }
+    }
+    if (editingKind === 'add') {
+      return { kind: 'add', pathKey: editingPathKey, isArray: editingIsArray }
+    }
+    return {
+      kind: 'insert',
+      pathKey: editingPathKey,
+      position: editingPos ?? 'after',
+      parentIsArray: editingIsArray,
+    }
+  }, [editingKind, editingPathKey, editingPos, editingIsArray])
+
+  const searchAncestors = searchResult?.ok ? searchResult.ancestors : null
+
+  const flattened = useMemo(
+    () => flattenJsonTree(value, collapsed, searchAncestors, editingAnchor),
+    [value, collapsed, searchAncestors, editingAnchor],
+  )
+
+  const { rows, indexByPathKey, editingRowIndex } = flattened
+  const totalHeight =
+    rows.length * ROW_HEIGHT + (editingRowIndex >= 0 ? EDIT_EXTRA_HEIGHT : 0)
+
+  const getRowTop = useCallback(
+    (index: number) =>
+      index * ROW_HEIGHT + (editingRowIndex >= 0 && index > editingRowIndex ? EDIT_EXTRA_HEIGHT : 0),
+    [editingRowIndex],
+  )
 
   const revealAncestors = useCallback((path: PathSegment[]) => {
     if (path.length === 0) return
@@ -246,26 +307,39 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     }
   }, [deferredSearch, searchOpts])
 
-  // Scroll the active match into view whenever navigation or query changes
+  // Virtually scroll directly to the active match row in O(1)
   useEffect(() => {
     if (!activeMatch || scrollSignal.nonce === 0) return
-    const targetKey = activeMatch.pathKey
-    const block = scrollSignal.block
-    const frame = requestAnimationFrame(() => {
-      const container = treeScrollRef.current
-      if (!container) return
-      const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-        ? CSS.escape(targetKey)
-        : targetKey.replace(/["\\]/g, '\\$&')
-      const row = container.querySelector<HTMLElement>(`[data-path-key="${escaped}"]`)
-      if (!row) return
-      const reduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      row.scrollIntoView({ block, behavior: reduced ? 'auto' : 'smooth' })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [activeMatch?.pathKey, scrollSignal.nonce, scrollSignal.block])
+    const idx = indexByPathKey.get(activeMatch.pathKey)
+    if (idx === undefined) return
+    const container = treeScrollRef.current
+    if (!container) return
+
+    const rowTop = getRowTop(idx)
+    const rowBottom = rowTop + ROW_HEIGHT
+    const viewTop = container.scrollTop
+    const viewHeight = container.clientHeight || viewportHeight
+    const viewBottom = viewTop + viewHeight
+
+    let targetTop: number | null = null
+    if (scrollSignal.block === 'center') {
+      targetTop = Math.max(0, rowTop - (viewHeight - ROW_HEIGHT) / 2)
+    } else if (rowTop < viewTop + 12 || rowBottom > viewBottom - 12) {
+      targetTop = Math.max(0, rowTop - (viewHeight - ROW_HEIGHT) / 2)
+    }
+
+    if (targetTop === null) return
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const distance = Math.abs(targetTop - viewTop)
+    if (reduced || distance > viewHeight * 1.5) {
+      container.scrollTop = targetTop
+      setScrollTop(container.scrollTop)
+    } else {
+      container.scrollTo({ top: targetTop, behavior: 'smooth' })
+    }
+  }, [activeMatch?.pathKey, scrollSignal.nonce, scrollSignal.block, indexByPathKey, getRowTop, viewportHeight])
 
   const stepMatch = useCallback(
     (delta: 1 | -1) => {
@@ -292,18 +366,20 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
   const expandAll = () => setCollapsed(new Set())
   const collapseAll = () => {
     const all = collectAllContainerKeys(value)
-    all.delete(pathToKey([]))
+    all.delete(ROOT_PATH_KEY)
     setCollapsed(all)
+    if (treeScrollRef.current) treeScrollRef.current.scrollTop = 0
+    setScrollTop(0)
   }
 
-  const toggleCollapse = (key: string) => {
+  const toggleCollapse = useCallback((key: string) => {
     setCollapsed((prev) => {
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
       else next.add(key)
       return next
     })
-  }
+  }, [])
 
   const startEditKey = (parentPath: PathSegment[], oldKey: string, pKey: string) => {
     setEditing({ kind: 'key', pathKey: pKey, parentPath, oldKey, draft: oldKey })
@@ -492,371 +568,348 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     </div>
   )
 
-  const renderNode = (
-    nodeValue: JsonValue,
-    path: PathSegment[],
-    label: string | number | null,
-    depth: number,
-    siblingIndex: number,
-    siblingCount: number,
-    parentIsArray: boolean,
-  ) => {
-    const pKey = pathToKey(path)
-    const type = getJsonType(nodeValue)
-    const isContainer = type === 'object' || type === 'array'
-    const isCollapsed =
-      searchResult?.ok
-        ? !searchResult.ancestors.has(pKey) && collapsed.has(pKey)
-        : collapsed.has(pKey)
+  const selectedPathKey = useMemo(() => pathToKey(selectedPath), [selectedPath])
+  const activeMatcher = searchResult?.ok ? searchResult.matcher : null
+  const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - VIRTUAL_OVERSCAN)
+  const endIdx = Math.min(
+    rows.length - 1,
+    Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + VIRTUAL_OVERSCAN,
+  )
+
+  const renderNodeRow = (row: FlatNodeRow) => {
+    const {
+      pathKey: pKey,
+      path,
+      label,
+      nodeValue,
+      type,
+      isContainer,
+      isCollapsed,
+      childCount,
+      depth,
+      siblingIndex,
+      siblingCount,
+      parentIsArray,
+    } = row
     const matchItem = searchResult?.ok ? searchResult.byKey.get(pKey) : undefined
     const isMatch = Boolean(matchItem)
     const isActiveMatch = activeMatch?.pathKey === pKey
-    const activeMatcher = searchResult?.ok ? searchResult.matcher : null
-    const parentPath = path.slice(0, -1)
-    const isSelected = pathToKey(selectedPath) === pKey
+    const isSelected = selectedPathKey === pKey
     const isMenuOpen = nodeMenu?.pKey === pKey
     const timestamp = !isContainer ? detectTimestamp(nodeValue) : null
+    const parentPath = path.slice(0, -1)
 
     const isEditingKey = editing?.kind === 'key' && editing.pathKey === pKey
     const isEditingValue = editing?.kind === 'value' && editing.pathKey === pKey
-    const isAddingHere = editing?.kind === 'add' && editing.pathKey === pKey
-    const isInsertingBefore =
-      editing?.kind === 'insert' && editing.pathKey === pKey && editing.position === 'before'
-    const isInsertingAfter =
-      editing?.kind === 'insert' && editing.pathKey === pKey && editing.position === 'after'
-
-    const entries: [string | number, JsonValue][] = isContainer
-      ? Array.isArray(nodeValue)
-        ? nodeValue.map((item, idx) => [idx, item])
-        : Object.entries(nodeValue as JsonObject)
-      : []
 
     return (
-      <div key={pKey} className="pd-tree-branch">
-        {isInsertingBefore &&
-          renderComposerRow(
-            depth,
-            editing.parentIsArray,
-            editing.keyDraft,
-            editing.type,
-            editing.valueDraft,
-            (patch) => setEditing({ ...editing, ...patch }),
-            '前插',
-          )}
+      <div
+        data-path-key={pKey}
+        className={`pd-tree-row${isMatch ? ' is-match' : ''}${isActiveMatch ? ' is-active-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}${isEditingKey || isEditingValue ? ' is-editing' : ''}`}
+        style={{ paddingLeft: `${depth * 18 + 8}px` }}
+        onClick={() => setSelectedPath(path)}
+        onContextMenu={(event) => {
+          if (event.target instanceof Element && event.target.closest('input, textarea')) return
+          event.preventDefault()
+          openNodeMenu({
+            pKey,
+            path,
+            nodeValue,
+            siblingIndex,
+            siblingCount,
+            parentIsArray,
+            anchor: { x: event.clientX, y: event.clientY },
+            align: 'start',
+            sideOffset: 4,
+            source: 'context',
+          })
+        }}
+      >
+        {isContainer ? (
+          <button
+            type="button"
+            className={`pd-tree-caret${isCollapsed ? '' : ' is-open'}`}
+            aria-label={isCollapsed ? '展开节点' : '折叠节点'}
+            onClick={(event) => {
+              event.stopPropagation()
+              toggleCollapse(pKey)
+            }}
+          >
+            <Icon name="caret" size={12} />
+          </button>
+        ) : (
+          <span className="pd-tree-caret-spacer" aria-hidden="true" />
+        )}
 
-        <div
-          data-path-key={pKey}
-          className={`pd-tree-row${isMatch ? ' is-match' : ''}${isActiveMatch ? ' is-active-match' : ''}${isSelected ? ' is-selected' : ''}${isMenuOpen ? ' is-menu-open' : ''}`}
-          style={{ paddingLeft: `${depth * 18 + 8}px` }}
-          onClick={() => setSelectedPath(path)}
-          onContextMenu={(event) => {
-            if (event.target instanceof Element && event.target.closest('input, textarea')) return
-            event.preventDefault()
-            openNodeMenu({
-              pKey,
-              path,
-              nodeValue,
-              siblingIndex,
-              siblingCount,
-              parentIsArray,
-              anchor: { x: event.clientX, y: event.clientY },
-              align: 'start',
-              sideOffset: 4,
-              source: 'context',
-            })
-          }}
-        >
-          {isContainer ? (
-            <button
-              type="button"
-              className={`pd-tree-caret${isCollapsed ? '' : ' is-open'}`}
-              aria-label={isCollapsed ? '展开节点' : '折叠节点'}
-              onClick={(event) => {
-                event.stopPropagation()
-                toggleCollapse(pKey)
-              }}
-            >
-              <Icon name="caret" size={12} />
-            </button>
-          ) : (
-            <span className="pd-tree-caret-spacer" aria-hidden="true" />
-          )}
-
-          {label !== null && (
-            <>
-              {typeof label === 'string' ? (
-                isEditingKey ? (
-                  <div className="pd-tree-editor-inline" onClick={(event) => event.stopPropagation()}>
-                    <GlassInput
-                      size="sm"
-                      clearable={false}
-                      value={editing.draft}
-                      onValueChange={(draft) => setEditing({ ...editing, draft })}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') commitEdit()
-                        if (event.key === 'Escape') setEditing(null)
-                      }}
-                      aria-label="编辑键名"
-                      className="w-36"
-                      inputClassName="font-mono text-[12.5px]"
-                      autoFocus
-                    />
-                    <GlassButton
-                      size="sm"
-                      material="tinted"
-                      className="pd-accent-glass-btn w-8 px-0"
-                      icon={<Icon name="check" size={13} />}
-                      onClick={commitEdit}
-                      aria-label="保存键名"
-                    />
-                    <GlassButton
-                      size="sm"
-                      material="tinted"
-                      className="pd-neutral-glass-btn w-8 px-0"
-                      icon={<Icon name="x" size={13} />}
-                      onClick={() => setEditing(null)}
-                      aria-label="取消编辑键名"
-                    />
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="pd-tree-key"
-                    title="点击重命名键"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      startEditKey(parentPath, label, pKey)
+        {label !== null && (
+          <>
+            {typeof label === 'string' ? (
+              isEditingKey ? (
+                <div className="pd-tree-editor-inline" onClick={(event) => event.stopPropagation()}>
+                  <GlassInput
+                    size="sm"
+                    clearable={false}
+                    value={editing.draft}
+                    onValueChange={(draft) => setEditing({ ...editing, draft })}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') commitEdit()
+                      if (event.key === 'Escape') setEditing(null)
                     }}
-                  >
-                    {matchItem?.matchedKey
-                      ? renderHighlighted(label, activeMatcher, isActiveMatch)
-                      : label}
-                  </button>
-                )
+                    aria-label="编辑键名"
+                    className="w-36"
+                    inputClassName="font-mono text-[12.5px]"
+                    autoFocus
+                  />
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    className="pd-accent-glass-btn w-8 px-0"
+                    icon={<Icon name="check" size={13} />}
+                    onClick={commitEdit}
+                    aria-label="保存键名"
+                  />
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    className="pd-neutral-glass-btn w-8 px-0"
+                    icon={<Icon name="x" size={13} />}
+                    onClick={() => setEditing(null)}
+                    aria-label="取消编辑键名"
+                  />
+                </div>
               ) : (
-                <span className="pd-tree-index">{label}</span>
-              )}
-              <span className="pd-tree-colon">:</span>
-            </>
-          )}
-
-          {isEditingValue ? (
-            <div className="pd-tree-editor-inline" onClick={(event) => event.stopPropagation()}>
-              <GlassMiniPicker
-                value={editing.type}
-                options={TYPE_OPTIONS}
-                onChange={(nextType) =>
-                  setEditing({
-                    ...editing,
-                    type: nextType,
-                    draft: nextType === 'boolean' ? 'false' : nextType === 'null' ? '' : editing.draft,
-                  })
-                }
-                ariaLabel="值类型"
-              />
-
-              {editing.type === 'boolean' ? (
-                <GlassMiniPicker
-                  value={editing.draft === 'true' ? 'true' : 'false'}
-                  options={[
-                    { value: 'true', label: 'true' },
-                    { value: 'false', label: 'false' },
-                  ]}
-                  onChange={(nextVal) => setEditing({ ...editing, draft: nextVal })}
-                  ariaLabel="布尔值"
-                />
-              ) : editing.type === 'null' || editing.type === 'object' || editing.type === 'array' ? (
-                <span className="pd-tree-val-preview">
-                  {editing.type === 'null' ? 'null' : editing.type === 'object' ? '{}' : '[]'}
-                </span>
-              ) : (
-                <GlassInput
-                  size="sm"
-                  clearable={false}
-                  value={editing.draft}
-                  onValueChange={(draft) => setEditing({ ...editing, draft })}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') commitEdit()
-                    if (event.key === 'Escape') setEditing(null)
+                <button
+                  type="button"
+                  className="pd-tree-key"
+                  title="点击重命名键"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    startEditKey(parentPath, label, pKey)
                   }}
-                  aria-label="编辑值"
-                  className="w-48"
-                  inputClassName="font-mono text-[12.5px]"
-                  autoFocus
-                />
-              )}
+                >
+                  {matchItem?.matchedKey
+                    ? renderHighlighted(label, activeMatcher, isActiveMatch)
+                    : label}
+                </button>
+              )
+            ) : (
+              <span className="pd-tree-index">{label}</span>
+            )}
+            <span className="pd-tree-colon">:</span>
+          </>
+        )}
 
-              <GlassButton
-                size="sm"
-                material="tinted"
-                className="pd-accent-glass-btn w-8 px-0"
-                icon={<Icon name="check" size={13} />}
-                onClick={commitEdit}
-                aria-label="保存"
+        {isEditingValue ? (
+          <div className="pd-tree-editor-inline" onClick={(event) => event.stopPropagation()}>
+            <GlassMiniPicker
+              value={editing.type}
+              options={TYPE_OPTIONS}
+              onChange={(nextType) =>
+                setEditing({
+                  ...editing,
+                  type: nextType,
+                  draft: nextType === 'boolean' ? 'false' : nextType === 'null' ? '' : editing.draft,
+                })
+              }
+              ariaLabel="值类型"
+            />
+
+            {editing.type === 'boolean' ? (
+              <GlassMiniPicker
+                value={editing.draft === 'true' ? 'true' : 'false'}
+                options={[
+                  { value: 'true', label: 'true' },
+                  { value: 'false', label: 'false' },
+                ]}
+                onChange={(nextVal) => setEditing({ ...editing, draft: nextVal })}
+                ariaLabel="布尔值"
               />
-              <GlassButton
+            ) : editing.type === 'null' || editing.type === 'object' || editing.type === 'array' ? (
+              <span className="pd-tree-val-preview">
+                {editing.type === 'null' ? 'null' : editing.type === 'object' ? '{}' : '[]'}
+              </span>
+            ) : (
+              <GlassInput
                 size="sm"
-                material="tinted"
-                className="pd-neutral-glass-btn w-8 px-0"
-                icon={<Icon name="x" size={13} />}
-                onClick={() => setEditing(null)}
-                aria-label="取消"
+                clearable={false}
+                value={editing.draft}
+                onValueChange={(draft) => setEditing({ ...editing, draft })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') commitEdit()
+                  if (event.key === 'Escape') setEditing(null)
+                }}
+                aria-label="编辑值"
+                className="w-48"
+                inputClassName="font-mono text-[12.5px]"
+                autoFocus
               />
-            </div>
-          ) : isContainer ? (
-            <button
-              type="button"
-              className="pd-tree-summary"
-              onClick={(event) => {
-                event.stopPropagation()
-                toggleCollapse(pKey)
-              }}
-            >
-              {summarizeContainer(nodeValue as JsonObject | JsonArray)}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={`pd-tree-val is-${type}`}
-              title={type === 'boolean' ? '点击切换 true / false' : '点击编辑值'}
-              onClick={(event) => {
-                event.stopPropagation()
-                startEditValue(path, nodeValue, pKey)
-              }}
-            >
-              {type === 'string' ? (
-                <>
-                  &quot;
-                  {matchItem?.matchedValue
-                    ? renderHighlighted(String(nodeValue), activeMatcher, isActiveMatch)
-                    : String(nodeValue)}
-                  &quot;
-                </>
-              ) : type === 'null' ? (
-                matchItem?.matchedValue ? (
-                  renderHighlighted('null', activeMatcher, isActiveMatch)
-                ) : (
-                  'null'
-                )
-              ) : matchItem?.matchedValue ? (
-                renderHighlighted(String(nodeValue), activeMatcher, isActiveMatch)
-              ) : (
-                String(nodeValue)
-              )}
-            </button>
-          )}
-
-          {timestamp && !isEditingValue && (
-            <span className="pd-tree-timestamp" title="识别为时间戳（东八区）">
-              {timestamp}
-            </span>
-          )}
-
-          <div className="pd-tree-actions" onClick={(event) => event.stopPropagation()}>
-            {isContainer && (
-              <button
-                type="button"
-                className="pd-tree-action"
-                title={Array.isArray(nodeValue) ? '添加数组项' : '添加字段'}
-                aria-label={Array.isArray(nodeValue) ? '添加数组项' : '添加字段'}
-                onClick={() => startAddChild(path, Array.isArray(nodeValue), pKey)}
-              >
-                <Icon name="plus" size={13} />
-              </button>
             )}
 
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="pd-accent-glass-btn w-8 px-0"
+              icon={<Icon name="check" size={13} />}
+              onClick={commitEdit}
+              aria-label="保存"
+            />
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="pd-neutral-glass-btn w-8 px-0"
+              icon={<Icon name="x" size={13} />}
+              onClick={() => setEditing(null)}
+              aria-label="取消"
+            />
+          </div>
+        ) : isContainer ? (
+          <button
+            type="button"
+            className="pd-tree-summary"
+            onClick={(event) => {
+              event.stopPropagation()
+              toggleCollapse(pKey)
+            }}
+          >
+            {summarizeContainerCount(type === 'array', childCount)}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`pd-tree-val is-${type}`}
+            title={type === 'boolean' ? '点击切换 true / false' : '点击编辑值'}
+            onClick={(event) => {
+              event.stopPropagation()
+              startEditValue(path, nodeValue, pKey)
+            }}
+          >
+            {type === 'string' ? (
+              <>
+                &quot;
+                {matchItem?.matchedValue
+                  ? renderHighlighted(String(nodeValue), activeMatcher, isActiveMatch)
+                  : String(nodeValue)}
+                &quot;
+              </>
+            ) : type === 'null' ? (
+              matchItem?.matchedValue ? (
+                renderHighlighted('null', activeMatcher, isActiveMatch)
+              ) : (
+                'null'
+              )
+            ) : matchItem?.matchedValue ? (
+              renderHighlighted(String(nodeValue), activeMatcher, isActiveMatch)
+            ) : (
+              String(nodeValue)
+            )}
+          </button>
+        )}
+
+        {timestamp && !isEditingValue && (
+          <span className="pd-tree-timestamp" title="识别为时间戳（东八区）">
+            {timestamp}
+          </span>
+        )}
+
+        <div className="pd-tree-actions" onClick={(event) => event.stopPropagation()}>
+          {isContainer && (
             <button
               type="button"
               className="pd-tree-action"
-              title="更多节点操作"
-              aria-label="更多节点操作"
-              aria-haspopup="menu"
-              aria-expanded={isMenuOpen}
-              onClick={(event) => {
-                const last = lastClosedRef.current
-                if (
-                  last &&
-                  last.pKey === pKey &&
-                  last.source === 'button' &&
-                  Date.now() - last.at < 180
-                ) {
-                  lastClosedRef.current = null
-                  return
-                }
-                openNodeMenu({
-                  pKey,
-                  path,
-                  nodeValue,
-                  siblingIndex,
-                  siblingCount,
-                  parentIsArray,
-                  anchor: event.currentTarget,
-                  align: 'end',
-                  sideOffset: 6,
-                  source: 'button',
-                })
-              }}
+              title={type === 'array' ? '添加数组项' : '添加字段'}
+              aria-label={type === 'array' ? '添加数组项' : '添加字段'}
+              onClick={() => startAddChild(path, type === 'array', pKey)}
             >
-              <Icon name="more" size={14} />
+              <Icon name="plus" size={13} />
             </button>
-          </div>
-        </div>
-
-        {isContainer && !isCollapsed && (
-          <div className="pd-tree-children">
-            {entries.map(([childKey, childVal], idx) =>
-              renderNode(
-                childVal,
-                [...path, childKey],
-                childKey,
-                depth + 1,
-                idx,
-                entries.length,
-                Array.isArray(nodeValue),
-              ),
-            )}
-
-            {isAddingHere ? (
-              renderComposerRow(
-                depth + 1,
-                editing.isArray,
-                editing.keyDraft,
-                editing.type,
-                editing.valueDraft,
-                (patch) => setEditing({ ...editing, ...patch }),
-              )
-            ) : (
-              <div
-                className="pd-tree-inline-add-wrap"
-                style={{ paddingLeft: `${(depth + 1) * 18 + 26}px` }}
-              >
-                <button
-                  type="button"
-                  className="pd-tree-inline-add-btn"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    startAddChild(path, Array.isArray(nodeValue), pKey)
-                  }}
-                >
-                  <Icon name="plus" size={12} />
-                  <span>{Array.isArray(nodeValue) ? '添加项' : '添加字段'}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {isInsertingAfter &&
-          renderComposerRow(
-            depth,
-            editing.parentIsArray,
-            editing.keyDraft,
-            editing.type,
-            editing.valueDraft,
-            (patch) => setEditing({ ...editing, ...patch }),
-            '后插',
           )}
+
+          <button
+            type="button"
+            className="pd-tree-action"
+            title="更多节点操作"
+            aria-label="更多节点操作"
+            aria-haspopup="menu"
+            aria-expanded={isMenuOpen}
+            onClick={(event) => {
+              const last = lastClosedRef.current
+              if (
+                last &&
+                last.pKey === pKey &&
+                last.source === 'button' &&
+                Date.now() - last.at < 180
+              ) {
+                lastClosedRef.current = null
+                return
+              }
+              openNodeMenu({
+                pKey,
+                path,
+                nodeValue,
+                siblingIndex,
+                siblingCount,
+                parentIsArray,
+                anchor: event.currentTarget,
+                align: 'end',
+                sideOffset: 6,
+                source: 'button',
+              })
+            }}
+          >
+            <Icon name="more" size={14} />
+          </button>
+        </div>
       </div>
+    )
+  }
+
+  const visibleSlice: ReactNode[] = []
+  for (let i = startIdx; i <= endIdx; i++) {
+    const row = rows[i]
+    const top = getRowTop(i)
+    let inner: ReactNode = null
+
+    if (row.kind === 'node') {
+      inner = renderNodeRow(row)
+    } else if (row.kind === 'inline-add') {
+      inner = (
+        <div
+          className="pd-tree-inline-add-wrap"
+          style={{ paddingLeft: `${row.depth * 18 + 26}px` }}
+        >
+          <button
+            type="button"
+            className="pd-tree-inline-add-btn"
+            onClick={(event) => {
+              event.stopPropagation()
+              startAddChild(row.containerPath, row.isArray, row.containerPathKey)
+            }}
+          >
+            <Icon name="plus" size={12} />
+            <span>{row.isArray ? '添加项' : '添加字段'}</span>
+          </button>
+        </div>
+      )
+    } else if (row.kind === 'composer' && (editing?.kind === 'add' || editing?.kind === 'insert')) {
+      inner = renderComposerRow(
+        row.depth,
+        row.isArray,
+        editing.keyDraft,
+        editing.type,
+        editing.valueDraft,
+        (patch) => setEditing({ ...editing, ...patch }),
+        row.labelHint,
+      )
+    }
+
+    visibleSlice.push(
+      <div
+        key={row.rowKey}
+        className="pd-tree-vrow"
+        style={{ transform: `translateY(${top}px)` }}
+      >
+        {inner}
+      </div>,
     )
   }
 
@@ -1001,8 +1054,16 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
         </GlassButtonGroup>
       </div>
 
-      <div className="pd-tree-scroll" ref={treeScrollRef} role="tree" aria-label="JSON 树形视图">
-        {renderNode(value, [], null, 0, 0, 1, false)}
+      <div
+        className="pd-tree-scroll"
+        ref={treeScrollRef}
+        onScroll={handleTreeScroll}
+        role="tree"
+        aria-label="JSON 树形视图"
+      >
+        <div className="pd-tree-vstage" style={{ height: `${totalHeight}px` }}>
+          {visibleSlice}
+        </div>
       </div>
 
       <div className="pd-tree-foot">
@@ -1220,3 +1281,5 @@ export default function JsonTreeEditor({ value, onChange }: Props) {
     </div>
   )
 }
+
+export default memo(JsonTreeEditor)

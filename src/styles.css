@@ -482,15 +482,28 @@
   color: var(--pd-color-ink-muted);
   font-family: var(--pd-font-mono);
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 22px;
   text-align: right;
   user-select: none;
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
 
+.pd-code-gutter-spacer {
+  position: relative;
+}
+
+.pd-code-gutter-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
+}
+
 .pd-code-gutter span {
   display: block;
+  height: 22px;
 }
 
 .pd-code-gutter span.is-error {
@@ -511,7 +524,7 @@
   color: var(--pd-color-ink);
   font-family: var(--pd-font-mono);
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 22px;
   tab-size: 2;
   white-space: pre;
   overflow: auto;
@@ -528,7 +541,11 @@
   padding-top: 8px;
   padding-bottom: 8px;
   font-size: 12.5px;
-  line-height: 1.55;
+  line-height: 20px;
+}
+
+.pd-code-editor.is-compact .pd-code-gutter span {
+  height: 20px;
 }
 
 .pd-code-error {
@@ -670,15 +687,33 @@
   font-size: 13px;
 }
 
+.pd-tree-vstage {
+  position: relative;
+  width: 100%;
+}
+
+.pd-tree-vrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
+}
+
 .pd-tree-row {
   position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 29px;
+  height: 30px;
   padding-right: 10px;
   line-height: 1.5;
   transition: background var(--pd-motion-fast) var(--pd-motion-ease);
+}
+
+.pd-tree-row.is-editing {
+  height: 44px;
+  z-index: 5;
 }
 
 .pd-tree-row:hover {
@@ -997,8 +1032,9 @@
 /* Always-visible inline "+ 添加字段 / + 添加项" button (quiet at rest, crisp on hover) */
 
 .pd-tree-inline-add-wrap {
-  padding-top: 1px;
-  padding-bottom: 3px;
+  height: 30px;
+  display: flex;
+  align-items: center;
 }
 
 .pd-tree-inline-add-btn {
@@ -1048,8 +1084,8 @@
 
 .pd-tree-add-row {
   display: flex;
-  padding-top: 5px;
-  padding-bottom: 5px;
+  align-items: center;
+  height: 44px;
   padding-right: 12px;
   background: color-mix(in oklch, var(--pd-color-accent) 8%, transparent);
 }

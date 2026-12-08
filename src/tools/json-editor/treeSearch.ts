@@ -1,4 +1,4 @@
-import { pathToKey } from './jsonUtils'
+import { appendPathKey, ROOT_PATH_KEY } from './jsonUtils'
 import type { JsonValue, PathSegment } from './jsonUtils'
 
 export type SearchScope = 'all' | 'key' | 'value'
@@ -97,8 +97,7 @@ export function searchJsonTree(
   const byKey = new Map<string, TreeMatchItem>()
   const ancestors = new Set<string>()
 
-  const walk = (node: JsonValue, path: PathSegment[]): boolean => {
-    const key = pathToKey(path)
+  const walk = (node: JsonValue, path: PathSegment[], key: string): boolean => {
     const lastSeg = path.length > 0 ? path[path.length - 1] : null
 
     const matchedKey =
@@ -123,11 +122,11 @@ export function searchJsonTree(
     let childHit = false
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
-        if (walk(node[i], [...path, i])) childHit = true
+        if (walk(node[i], [...path, i], appendPathKey(key, i))) childHit = true
       }
     } else if (node !== null && typeof node === 'object') {
       for (const [k, v] of Object.entries(node)) {
-        if (walk(v, [...path, k])) childHit = true
+        if (walk(v, [...path, k], appendPathKey(key, k))) childHit = true
       }
     }
 
@@ -135,7 +134,7 @@ export function searchJsonTree(
     return hit || childHit
   }
 
-  walk(value, [])
+  walk(value, [], ROOT_PATH_KEY)
   return { ok: true, order, byKey, ancestors, matcher }
 }
 

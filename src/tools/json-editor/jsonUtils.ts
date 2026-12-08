@@ -76,14 +76,35 @@ export function countNodes(value: JsonValue): number {
 }
 
 export function formatBytes(text: string): string {
-  const bytes = new Blob([text]).size
+  // Fast UTF-8 byte length without allocating Blob/Uint8Array
+  let bytes = 0
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code < 0x80) bytes += 1
+    else if (code < 0x800) bytes += 2
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4
+      i += 1
+    } else bytes += 3
+  }
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
+export const ROOT_PATH_KEY = ''
+
+export function appendPathKey(parentKey: string, segment: PathSegment): string {
+  const token = typeof segment === 'number' ? `#${segment}` : `$${segment}`
+  return parentKey ? `${parentKey}\u0000${token}` : token
+}
+
 export function pathToKey(path: PathSegment[]): string {
-  return JSON.stringify(path)
+  let key = ROOT_PATH_KEY
+  for (let i = 0; i < path.length; i++) {
+    key = appendPathKey(key, path[i])
+  }
+  return key
 }
 
 export function formatJsonPath(path: PathSegment[]): string {
