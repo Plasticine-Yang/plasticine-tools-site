@@ -176,7 +176,7 @@ export default function DomainReplacer(_props: ToolProps) {
             <div className="dr-section-title-row">
               <h1 className="dr-title">域名替换</h1>
               <span className="dr-meta pd-tabular">
-                {sourceCount ? `${sourceCount} 条链接` : '每行一条链接，保留路径与参数'}
+                {sourceCount ? `${sourceCount} 条链接` : '每行一条，保留路径与参数'}
               </span>
             </div>
             <div className="dr-head-actions">
@@ -354,7 +354,7 @@ export default function DomainReplacer(_props: ToolProps) {
 
           {profiles.length === 0 ? (
             <div className="dr-domains-empty">
-              <p>还没有配置目标域名，可添加多个环境域名并分别设置别名。</p>
+              <p>添加目标域名并设置别名，勾选后即可批量生成链接。</p>
               <button type="button" className="pd-link-btn" onClick={fillPresetExamples}>
                 载入示例域名
               </button>

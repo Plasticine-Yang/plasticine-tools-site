@@ -1,22 +1,22 @@
 export const SAMPLE_LEFT = JSON.stringify(
   {
-    app: 'Plasticine Workspace',
+    service: 'edge-router',
     version: '2.4.0',
     updatedAt: 1764518400000,
     features: {
-      darkMode: true,
-      autoSave: true,
-      maxHistory: 50,
+      compression: true,
+      requestLog: true,
+      maxRetries: 3,
     },
     endpoints: [
       { id: 'api-core', host: 'api.example.com', timeoutMs: 3000, enabled: true },
       { id: 'api-cdn', host: 'cdn.example.com', timeoutMs: 1500, enabled: true },
-      { id: 'api-beta', host: 'beta.example.com', timeoutMs: 5000, enabled: false },
+      { id: 'api-canary', host: 'canary.example.com', timeoutMs: 5000, enabled: false },
     ],
-    maintainer: {
-      name: 'Alex Chen',
-      role: 'Frontend Engineer',
-      tags: ['typescript', 'react', 'design-system'],
+    owner: {
+      team: 'platform-net',
+      oncall: 'oncall-net@example.com',
+      regions: ['cn-north-1', 'ap-southeast-1', 'us-west-2'],
     },
   },
   null,
@@ -25,24 +25,24 @@ export const SAMPLE_LEFT = JSON.stringify(
 
 export const SAMPLE_RIGHT = JSON.stringify(
   {
-    app: 'Plasticine Workspace',
+    service: 'edge-router',
     version: '2.5.0',
     updatedAt: 1767225600000,
     features: {
-      darkMode: true,
-      autoSave: false,
-      maxHistory: 100,
-      shortcuts: true,
+      compression: true,
+      requestLog: false,
+      maxRetries: 5,
+      circuitBreaker: true,
     },
     endpoints: [
       { id: 'api-core', host: 'api.example.com', timeoutMs: 2500, enabled: true },
       { id: 'api-cdn', host: 'cdn.example.com', timeoutMs: 1500, enabled: true },
       { id: 'api-edge', host: 'edge.example.com', timeoutMs: 1200, enabled: true },
     ],
-    maintainer: {
-      name: 'Alex Chen',
-      role: 'Staff Engineer',
-      tags: ['typescript', 'react', 'webgl'],
+    owner: {
+      team: 'platform-net',
+      oncall: 'sre-edge@example.com',
+      regions: ['cn-north-1', 'ap-southeast-1', 'eu-central-1'],
     },
   },
   null,

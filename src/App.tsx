@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassToaster } from '@/components/liquid-glass/glass-toast'
-import AmbientBackdrop from './components/AmbientBackdrop'
 import Icon from './components/Icon'
 import { useTheme } from './lib/useTheme'
 import { tools } from './tools/registry'
@@ -49,8 +48,6 @@ export default function App() {
 
   return (
     <>
-      <AmbientBackdrop />
-
       <div className={`pd-app pd-app-${active.layout}`}>
         <header className="pd-topbar">
           <a className="pd-brand" href="#/" aria-label="Plasticine Tools">

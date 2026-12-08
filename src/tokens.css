@@ -8,9 +8,9 @@
   --pd-color-ink-muted: oklch(0.45 0.014 248);
   --pd-color-accent: oklch(0.55 0.18 255);
   --pd-color-accent-ink: oklch(0.99 0.002 255);
-  --pd-color-danger: oklch(0.57 0.2 25);
-  --pd-color-warning: oklch(0.62 0.15 70);
-  --pd-color-success: oklch(0.55 0.15 152);
+  --pd-color-danger: oklch(0.53 0.19 25);
+  --pd-color-warning: oklch(0.50 0.14 60);
+  --pd-color-success: oklch(0.47 0.14 152);
   --pd-font-display: 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
   --pd-font-body: 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
   --pd-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -400,12 +400,12 @@ export default function JsonDiffTool() {
                   <span className="dd-item-path" title={entry.path}>
                     {tailPath(entry.path)}
                   </span>
+                  <span className="dd-item-index pd-tabular">{index + 1}</span>
                   <span className="dd-item-values">
                     {entry.status !== 'added' && <del>{shortValue(entry.left, 24)}</del>}
                     {entry.status === 'changed' && <span className="dd-arrow">→</span>}
                     {entry.status !== 'removed' && <ins>{shortValue(entry.right, 24)}</ins>}
                   </span>
-                  <span className="dd-item-index pd-tabular">{index + 1}</span>
                 </button>
               </li>
             ))}

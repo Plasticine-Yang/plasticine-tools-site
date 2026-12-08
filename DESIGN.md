@@ -15,9 +15,9 @@ colors:
   ink-muted: "oklch(0.45 0.014 248)"
   accent: "oklch(0.55 0.18 255)"
   accent-ink: "oklch(0.99 0.002 255)"
-  danger: "oklch(0.57 0.2 25)"
-  warning: "oklch(0.62 0.15 70)"
-  success: "oklch(0.55 0.15 152)"
+  danger: "oklch(0.53 0.19 25)"
+  warning: "oklch(0.50 0.14 60)"
+  success: "oklch(0.47 0.14 152)"
 dark:
   bg: "oklch(0.14 0.014 252)"
   surface: "oklch(0.185 0.015 252)"
